@@ -472,7 +472,6 @@ export const CustomerScreen: React.FC = () => {
       {activeTab === 'charity' ? (
         <CharityFoodNetwork
           onBackToHome={() => setActiveTab('home')}
-          isAdmin={isAdmin}
         />
       ) : (
         <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-4 md:pt-6">
@@ -1603,7 +1602,7 @@ export const CustomerScreen: React.FC = () => {
             <div className="space-y-3">
               <h4 className="font-bold text-xs text-slate-800 flex items-center justify-between">
                 <span>قائمة الحسابات والموظفين المسجلين ({usersList.length}):</span>
-                <span className="text-[10px] text-slate-500 font-medium">تعديل الصلاحيات • حذف الحساب • إظهار كلمات المرور</span>
+                <span className="text-[10px] text-slate-500 font-medium">تعديل الصلاحيات • حذف الحساب</span>
               </h4>
 
               {usersList.length === 0 ? (
@@ -1637,15 +1636,6 @@ export const CustomerScreen: React.FC = () => {
                                 <span className="dir-ltr font-bold text-slate-800">{usr.phone}</span>
                               </>
                             )}
-                          </div>
-
-                          {/* Stored Password Badge for Admin visibility */}
-                          <div className="flex items-center gap-1.5 pt-0.5">
-                            <Key className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                            <span className="text-[10px] text-slate-500 font-medium">كلمة المرور:</span>
-                            <span className="font-mono font-bold text-[11px] text-amber-900 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 select-all">
-                              {usr.password || '••••••••'}
-                            </span>
                           </div>
 
                           {/* Active Permissions Badges */}

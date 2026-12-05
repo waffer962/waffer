@@ -9,7 +9,27 @@ export const SplashScreen: React.FC = () => {
   const { setCurrentScreen, currentUser, currentUserRole, isAuthInitialized, googleAuthUser } = useApp();
 
   const proceedToNextScreen = () => {
+    if (currentUserRole === 'imam') {
+      if (typeof window !== 'undefined') {
+        window.location.replace('/imam');
+      }
+      return;
+    }
+
     if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('waffer_user_session_v1');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed?.role === 'imam') {
+            window.location.replace('/imam');
+            return;
+          }
+        }
+      } catch {
+        // fallback
+      }
+
       const params = new URLSearchParams(window.location.search);
       if (params.get('tab') === 'charity' || params.get('screen') === 'customer' || params.get('q')) {
         setCurrentScreen('customer');

@@ -2,17 +2,20 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PublicSiteChrome } from '@/components/seo/PublicSiteChrome';
 import {
-  INITIAL_CHARITY_REFRIGERATORS,
   ALL_JORDAN_GOVERNORATES,
   getGoogleMapsDirectionsUrl,
+  formatJordanDateTime,
 } from '@/lib/data/charity-data';
+import { fetchPublicMosqueRefrigerators } from '@/lib/data/charity-db';
 import { createPageMetadata, buildBreadcrumbSchema, buildCanonicalUrl } from '@/lib/seo';
-import { MapPin, Navigation, HeartHandshake } from 'lucide-react';
+import { MapPin, Navigation, HeartHandshake, Clock } from 'lucide-react';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = createPageMetadata({
   title: 'شبكة ثلاجات الخير في مساجد الأردن - أماكن الوجبات المجانية',
   description:
-    'دليل شامل لثلاجات الخير في مساجد المملكة الأردنية الهاشمية في عمان وإربد والزرقاء والبلقاء ومادبا والكرك والطفيلة ومعان والعقبة وجرش وعجلون والمفرق مع الاتجاهات عبر خرائط Google.',
+    'دليل ثلاجات الخير في مساجد المملكة الأردنية الهاشمية المحدّثة مباشرة من أئمة المساجد في عمان وإربد والزرقاء وكافة المحافظات مع الاتجاهات عبر خرائط Google.',
   path: '/charity',
   keywords: [
     'ثلاجات الخير',
@@ -23,7 +26,9 @@ export const metadata: Metadata = createPageMetadata({
   ],
 });
 
-export default function CharityPage() {
+export default async function CharityPage() {
+  const { refrigerators } = await fetchPublicMosqueRefrigerators();
+
   const breadcrumbSchema = buildBreadcrumbSchema([
     { name: 'الرئيسية', path: '/' },
     { name: 'ثلاجات الخير في المساجد', path: '/charity' },
@@ -34,8 +39,8 @@ export default function CharityPage() {
     '@type': 'ItemList',
     name: 'دليل ثلاجات الخير في مساجد الأردن - منصة وفّر',
     url: buildCanonicalUrl('/charity'),
-    numberOfItems: INITIAL_CHARITY_REFRIGERATORS.length,
-    itemListElement: INITIAL_CHARITY_REFRIGERATORS.map((fridge, idx) => ({
+    numberOfItems: refrigerators.length,
+    itemListElement: refrigerators.map((fridge, idx) => ({
       '@type': 'ListItem',
       position: idx + 1,
       item: {
@@ -83,8 +88,8 @@ export default function CharityPage() {
           </h1>
 
           <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
-            دليل موحد لأماكن ثلاجات الخير داخل المساجد في جميع محافظات المملكة الـ 12 لتسهيل الوصول إلى
-            الوجبات المجانية عبر خرائط Google الرسمية.
+            دليل موحد ومباشر لحالة توفر الطعام في ثلاجات المساجد كما يُحدّثها أئمة المساجد
+            المشرفون، مع إمكانية فتح الاتجاهات مباشرة عبر خرائط Google.
           </p>
 
           <div className="pt-2">
@@ -112,9 +117,8 @@ export default function CharityPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {INITIAL_CHARITY_REFRIGERATORS.map((fridge) => {
-            const isAvail = fridge.status === 'food_available';
-            const isEmpty = fridge.status === 'empty';
+          {refrigerators.map((fridge) => {
+            const isAvail = fridge.food_available;
 
             return (
               <article
@@ -135,27 +139,39 @@ export default function CharityPage() {
 
                   <p className="text-xs text-slate-600 flex items-start gap-1.5">
                     <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                    <span>{fridge.address}</span>
+                    <span>
+                      {fridge.address} — {fridge.location_description}
+                    </span>
                   </p>
 
                   <div
-                    className={`p-3 rounded-2xl border text-xs ${
+                    className={`p-3 rounded-2xl border text-xs space-y-1 ${
                       isAvail
                         ? 'bg-emerald-50/80 border-emerald-200 text-emerald-900'
-                        : isEmpty
-                        ? 'bg-amber-50/80 border-amber-200 text-amber-900'
                         : 'bg-slate-100 border-slate-200 text-slate-700'
                     }`}
                   >
-                    <div className="font-bold mb-1">
+                    <div className="font-bold">
                       {isAvail
-                        ? `متوفر طعام (${fridge.estimated_meals_count} وجبة تقريباً)`
-                        : isEmpty
-                        ? 'الثلاجة فارغة حالياً'
-                        : 'غير متاح للتوزيع حالياً'}
+                        ? fridge.meals_count !== null && fridge.meals_count > 0
+                          ? `متوفر طعام (${fridge.meals_count} وجبة)`
+                          : 'متوفر طعام'
+                        : 'لا يوجد طعام حالياً'}
                     </div>
-                    <p className="text-[11px] opacity-90 leading-relaxed">{fridge.food_description}</p>
+                    {fridge.food_types && (
+                      <p className="text-[11px] opacity-95 leading-relaxed">
+                        {fridge.food_types}
+                      </p>
+                    )}
+                    {fridge.notes && (
+                      <p className="text-[11px] opacity-85 leading-relaxed">{fridge.notes}</p>
+                    )}
                   </div>
+
+                  <p className="text-[11px] text-slate-500 flex items-center gap-1.5 pt-1">
+                    <Clock className="w-3.5 h-3.5 text-slate-400" />
+                    <span>آخر تحديث: {formatJordanDateTime(fridge.last_updated_at)}</span>
+                  </p>
                 </div>
 
                 <a

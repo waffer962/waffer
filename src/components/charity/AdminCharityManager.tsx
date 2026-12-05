@@ -1,612 +1,695 @@
 'use client';
 
-import React, { useState } from 'react';
-import { CharityRefrigerator, FreeFoodRestaurant } from '@/types/charity';
-import { ALL_JORDAN_GOVERNORATES } from '@/lib/data/charity-data';
+import React, { useState, useEffect, useCallback } from 'react';
+import { AdminCharityRefrigerator } from '@/types/charity';
+import { ALL_JORDAN_GOVERNORATES, formatJordanDateTime } from '@/lib/data/charity-data';
 import {
-  Cpu,
   Plus,
   Trash2,
-  Edit2,
-  Save,
   X,
-  Radio,
-  Wifi,
-  WifiOff,
-  Battery,
-  Thermometer,
-  Utensils,
-  MapPin,
+  UserPlus,
   CheckCircle2,
+  XCircle,
   AlertCircle,
-  Activity,
-  Layers,
+  Building2,
+  RefreshCw,
 } from 'lucide-react';
 
-interface AdminCharityManagerProps {
-  refrigerators: CharityRefrigerator[];
-  restaurants: FreeFoodRestaurant[];
-  onUpdateRefrigerators: (fridges: CharityRefrigerator[]) => void;
-  onUpdateRestaurants: (rests: FreeFoodRestaurant[]) => void;
-}
+export const AdminCharityManager: React.FC = () => {
+  const [refrigerators, setRefrigerators] = useState<AdminCharityRefrigerator[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [needsAdminKey, setNeedsAdminKey] = useState(false);
+  const [source, setSource] = useState<'supabase' | 'fallback'>('supabase');
+  const [feedbackMsg, setFeedbackMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
 
-export const AdminCharityManager: React.FC<AdminCharityManagerProps> = ({
-  refrigerators,
-  restaurants,
-  onUpdateRefrigerators,
-  onUpdateRestaurants,
-}) => {
-  const [activeTab, setActiveTab] = useState<'refrigerators' | 'restaurants'>('refrigerators');
+  // Add Mosque & Refrigerator Form State
+  const [isAddMosqueOpen, setIsAddMosqueOpen] = useState(false);
+  const [mosqueName, setMosqueName] = useState('');
+  const [governorate, setGovernorate] = useState('عمان');
+  const [area, setArea] = useState('');
+  const [address, setAddress] = useState('');
+  const [locationDescription, setLocationDescription] = useState('');
+  const [refrigeratorName, setRefrigeratorName] = useState('');
 
-  // Add Refrigerator Form State
-  const [isAddFridgeOpen, setIsAddFridgeOpen] = useState(false);
-  const [fridgeForm, setFridgeForm] = useState<Partial<CharityRefrigerator>>({
-    governorate: 'عمان',
-    status: 'food_available',
-    fill_percentage: 80,
-    temperature_celsius: 4.0,
-    estimated_meals_count: 25,
-    sensor_battery_level: 95,
-    sensor_signal_strength: 'excellent',
-    food_description: 'وجبات ساخنة طازجة، خبز ومعلبات',
-  });
+  // Create & Assign Imam Account Form State
+  const [isAddImamOpen, setIsAddImamOpen] = useState(false);
+  const [selectedMosqueId, setSelectedMosqueId] = useState('');
+  const [imamFullName, setImamFullName] = useState('');
+  const [imamEmail, setImamEmail] = useState('');
+  const [imamPassword, setImamPassword] = useState('');
+  const [createdImamNotice, setCreatedImamNotice] = useState<{
+    email: string;
+    fullName: string;
+    mosqueName: string;
+  } | null>(null);
 
-  // Add Restaurant Form State
-  const [isAddRestOpen, setIsAddRestOpen] = useState(false);
-  const [restForm, setRestForm] = useState<Partial<FreeFoodRestaurant>>({
-    governorate: 'عمان',
-    available_meals_today: 30,
-    working_hours: 'يومياً من 2:00 ظهراً حتى 6:00 مساءً',
-    instructions: 'الاستلام مباشر بكل مودة واحترام وكرامة وبدون أي مقابل.',
-    meal_type: 'وجبات ساخنة يومية (أرز ودجاج / خضار مطبوخ)',
-  });
+  const applyLoadedPayload = useCallback(
+    (data: {
+      refrigerators?: AdminCharityRefrigerator[];
+      needsAdminKey?: boolean;
+      source?: 'supabase' | 'fallback';
+    }) => {
+      setRefrigerators(data.refrigerators || []);
+      setNeedsAdminKey(Boolean(data.needsAdminKey));
+      setSource(data.source === 'fallback' ? 'fallback' : 'supabase');
+      const firstUnassigned = (data.refrigerators || []).find(
+        (r: AdminCharityRefrigerator) => !r.imam_assignment
+      );
+      if (firstUnassigned) {
+        setSelectedMosqueId(firstUnassigned.mosque_id);
+      } else if (data.refrigerators?.[0]) {
+        setSelectedMosqueId(data.refrigerators[0].mosque_id);
+      }
+    },
+    []
+  );
 
-  // Refrigerator Actions
-  const handleSaveFridge = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!fridgeForm.mosque_name || !fridgeForm.area) return;
+  const loadData = useCallback(async () => {
+    setIsLoading(true);
+    setErrorMsg('');
+    try {
+      const res = await fetch('/api/admin/mosques', { cache: 'no-store' });
+      const data = await res.json();
+      if (res.ok && data?.success) {
+        applyLoadedPayload(data);
+      } else {
+        setErrorMsg(data?.error || 'تعذر تحميل بيانات المساجد');
+      }
+    } catch {
+      setErrorMsg('حدث خطأ أثناء الاتصال بالخادم');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [applyLoadedPayload]);
 
-    const newFridge: CharityRefrigerator = {
-      id: fridgeForm.id || `FRIDGE-${Date.now().toString().slice(-4)}`,
-      mosque_id: `MSQ-${Date.now().toString().slice(-4)}`,
-      mosque_name: fridgeForm.mosque_name || 'مسجد جديد',
-      governorate: fridgeForm.governorate || 'عمان',
-      area: fridgeForm.area || '',
-      address: fridgeForm.address || `${fridgeForm.area}، ${fridgeForm.governorate}`,
-      lat: fridgeForm.lat || 31.9539,
-      lng: fridgeForm.lng || 35.9106,
-      status: fridgeForm.status || 'food_available',
-      fill_percentage: Number(fridgeForm.fill_percentage) || 75,
-      temperature_celsius: Number(fridgeForm.temperature_celsius) || 4.0,
-      food_description: fridgeForm.food_description || 'وجبات غذائية طازجة',
-      estimated_meals_count: Number(fridgeForm.estimated_meals_count) || 20,
-      last_sensor_update: new Date().toISOString(),
-      sensor_device_id: fridgeForm.sensor_device_id || `IOT-SENS-${Math.floor(1000 + Math.random() * 9000)}`,
-      sensor_battery_level: Number(fridgeForm.sensor_battery_level) || 90,
-      sensor_signal_strength: fridgeForm.sensor_signal_strength || 'excellent',
-      is_demo: true,
+  useEffect(() => {
+    let active = true;
+    fetch('/api/admin/mosques', { cache: 'no-store' })
+      .then((res) => res.json().then((data) => ({ ok: res.ok, data })))
+      .then(({ ok, data }) => {
+        if (!active) return;
+        if (ok && data?.success) {
+          applyLoadedPayload(data);
+        } else {
+          setErrorMsg(data?.error || 'تعذر تحميل بيانات المساجد');
+        }
+      })
+      .catch(() => {
+        if (active) setErrorMsg('حدث خطأ أثناء الاتصال بالخادم');
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
     };
+  }, [applyLoadedPayload]);
 
-    onUpdateRefrigerators([newFridge, ...refrigerators]);
-    setIsAddFridgeOpen(false);
-    setFridgeForm({
-      governorate: 'عمان',
-      status: 'food_available',
-      fill_percentage: 80,
-      temperature_celsius: 4.0,
-      estimated_meals_count: 25,
-      sensor_battery_level: 95,
-      sensor_signal_strength: 'excellent',
-      food_description: 'وجبات ساخنة طازجة، خبز ومعلبات',
-    });
-  };
+  const handleAddMosque = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setFeedbackMsg('');
 
-  const handleDeleteFridge = (id: string) => {
-    if (confirm('هل أنت متأكد من حذف هذه الثلاجة من المنظومة؟')) {
-      onUpdateRefrigerators(refrigerators.filter((f) => f.id !== id));
+    try {
+      const res = await fetch('/api/admin/mosques', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mosque_name: mosqueName.trim(),
+          governorate,
+          area: area.trim(),
+          address: address.trim(),
+          location_description: locationDescription.trim(),
+          refrigerator_name: refrigeratorName.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        setErrorMsg(data?.error || 'تعذر إضافة المسجد');
+        return;
+      }
+
+      setFeedbackMsg(`تمت إضافة ${mosqueName} وثلاجة الخير بنجاح.`);
+      setIsAddMosqueOpen(false);
+      setMosqueName('');
+      setArea('');
+      setAddress('');
+      setLocationDescription('');
+      setRefrigeratorName('');
+      await loadData();
+    } catch {
+      setErrorMsg('حدث خطأ أثناء حفظ المسجد');
     }
   };
 
-  const handleToggleFridgeStatus = (id: string, newStatus: CharityRefrigerator['status']) => {
-    onUpdateRefrigerators(
-      refrigerators.map((f) => {
-        if (f.id === id) {
-          return {
-            ...f,
-            status: newStatus,
-            fill_percentage: newStatus === 'empty' || newStatus === 'offline' ? 0 : f.fill_percentage || 70,
-            estimated_meals_count: newStatus === 'empty' || newStatus === 'offline' ? 0 : f.estimated_meals_count || 20,
-            last_sensor_update: new Date().toISOString(),
-          };
-        }
-        return f;
-      })
-    );
-  };
-
-  // Restaurant Actions
-  const handleSaveRestaurant = (e: React.FormEvent) => {
+  const handleCreateImam = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!restForm.name || !restForm.area) return;
+    setErrorMsg('');
+    setFeedbackMsg('');
+    setCreatedImamNotice(null);
 
-    const newRest: FreeFoodRestaurant = {
-      id: `REST-${Date.now().toString().slice(-4)}`,
-      name: restForm.name || 'مطعم خيري',
-      governorate: restForm.governorate || 'عمان',
-      area: restForm.area || '',
-      address: restForm.address || `${restForm.area}، ${restForm.governorate}`,
-      lat: restForm.lat || 31.9539,
-      lng: restForm.lng || 35.9106,
-      phone: restForm.phone || '065000000',
-      available_meals_today: Number(restForm.available_meals_today) || 25,
-      meal_type: restForm.meal_type || 'وجبات ساخنة يومية',
-      working_hours: restForm.working_hours || 'يومياً من 2:00 ظهراً حتى 6:00 مساءً',
-      instructions: restForm.instructions || 'الاستلام مباشر بكل مودة واحترام.',
-      sponsor_name: restForm.sponsor_name,
-    };
+    try {
+      const res = await fetch('/api/admin/imams', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mosque_id: selectedMosqueId,
+          full_name: imamFullName.trim(),
+          email: imamEmail.trim().toLowerCase(),
+          password: imamPassword,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        setErrorMsg(data?.error || 'تعذر إنشاء حساب الإمام');
+        return;
+      }
 
-    onUpdateRestaurants([newRest, ...restaurants]);
-    setIsAddRestOpen(false);
+      const targetMosque = refrigerators.find((r) => r.mosque_id === selectedMosqueId);
+      setCreatedImamNotice({
+        email: imamEmail.trim().toLowerCase(),
+        fullName: imamFullName.trim(),
+        mosqueName: targetMosque?.mosque_name || 'المسجد',
+      });
+      setIsAddImamOpen(false);
+      setImamFullName('');
+      setImamEmail('');
+      setImamPassword('');
+      await loadData();
+    } catch {
+      setErrorMsg('حدث خطأ أثناء إنشاء حساب الإمام');
+    }
   };
 
-  const handleDeleteRestaurant = (id: string) => {
-    if (confirm('هل أنت متأكد من حذف هذا المطعم من القائمة الخيرية؟')) {
-      onUpdateRestaurants(restaurants.filter((r) => r.id !== id));
+  const handleToggleAvailability = async (fridgeId: string, nextAvailable: boolean) => {
+    setErrorMsg('');
+    setFeedbackMsg('');
+    try {
+      const res = await fetch('/api/admin/mosques', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          refrigerator_id: fridgeId,
+          food_available: nextAvailable,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        setErrorMsg(data?.error || 'تعذر تحديث الحالة');
+        return;
+      }
+      setFeedbackMsg('تم تحديث حالة الثلاجة بنجاح.');
+      await loadData();
+    } catch {
+      setErrorMsg('حدث خطأ أثناء التحديث');
+    }
+  };
+
+  const handleDeleteMosque = async (mosqueId: string, name: string) => {
+    if (!confirm(`هل أنت متأكد من حذف "${name}" وثلاجته وحساب الإمام المرتبط به؟`)) return;
+    setErrorMsg('');
+    try {
+      const res = await fetch(`/api/admin/mosques?mosqueId=${encodeURIComponent(mosqueId)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        setErrorMsg(data?.error || 'تعذر الحذف');
+        return;
+      }
+      setFeedbackMsg(`تم حذف ${name} بنجاح.`);
+      await loadData();
+    } catch {
+      setErrorMsg('حدث خطأ أثناء الحذف');
+    }
+  };
+
+  const handleDeleteImam = async (assignmentId: string, email: string) => {
+    if (!confirm(`هل أنت متأكد من إلغاء ربط وحذف حساب الإمام (${email})؟`)) return;
+    setErrorMsg('');
+    try {
+      const res = await fetch(`/api/admin/imams?id=${encodeURIComponent(assignmentId)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        setErrorMsg(data?.error || 'تعذر حذف حساب الإمام');
+        return;
+      }
+      setFeedbackMsg('تم حذف حساب الإمام وإلغاء صلاحية دخوله.');
+      await loadData();
+    } catch {
+      setErrorMsg('حدث خطأ أثناء الحذف');
     }
   };
 
   return (
-    <div className="w-full bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-7 text-white space-y-6 select-none shadow-xl">
-      
+    <div className="w-full bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-7 text-white space-y-6 shadow-xl">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-slate-800">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center">
-            <Radio className="w-5 h-5" />
+            <Building2 className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-lg font-black text-white">
-                إدارة شبكة ثلاجات الخير ومطاعم الوجبات المجانية (Admin Operations)
-              </h2>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                لوحة المشرف
-              </span>
-            </div>
+            <h2 className="text-lg font-black text-white">
+              إدارة ثلاجات الخير وأئمة المساجد
+            </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              إضافة وتعديل ومراقبة ثلاجات المساجد الذكية وربط الحساسات الإلكترونية في كافة محافظات الأردن
+              إضافة المساجد، إنشاء حسابات الأئمة الخاصة من الإدارة، ومتابعة التحديثات المباشرة في Supabase
             </p>
           </div>
         </div>
 
-        {/* Switcher & Add Button */}
-        <div className="flex items-center gap-2">
-          <div className="bg-slate-800 p-1 rounded-2xl border border-slate-700 flex items-center">
-            <button
-              type="button"
-              onClick={() => setActiveTab('refrigerators')}
-              className={`py-1.5 px-3 rounded-xl text-xs font-bold transition cursor-pointer ${
-                activeTab === 'refrigerators'
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              ثلاجات المساجد ({refrigerators.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('restaurants')}
-              className={`py-1.5 px-3 rounded-xl text-xs font-bold transition cursor-pointer ${
-                activeTab === 'restaurants'
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              مطاعم الوجبات ({restaurants.length})
-            </button>
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={loadData}
+            className="py-2 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-bold flex items-center gap-1.5 border border-slate-700 cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>تحديث</span>
+          </button>
 
-          {activeTab === 'refrigerators' ? (
-            <button
-              type="button"
-              onClick={() => setIsAddFridgeOpen(true)}
-              className="py-2 px-3.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition shadow-sm cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>إضافة ثلاجة ذكية</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setIsAddRestOpen(true)}
-              className="py-2 px-3.5 bg-orange-600 hover:bg-orange-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition shadow-sm cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>إضافة مطعم خيري</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              setIsAddMosqueOpen(true);
+              setIsAddImamOpen(false);
+            }}
+            className="py-2 px-3.5 bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/40 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>إضافة مسجد وثلاجة</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setIsAddImamOpen(true);
+              setIsAddMosqueOpen(false);
+            }}
+            className="py-2 px-3.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition shadow-sm cursor-pointer"
+          >
+            <UserPlus className="w-4 h-4" />
+            <span>إنشاء حساب إمام لـ مسجد</span>
+          </button>
         </div>
       </div>
 
-      {/* ===================== TAB 1: REFRIGERATORS MANAGEMENT ===================== */}
-      {activeTab === 'refrigerators' && (
-        <div className="space-y-4">
-          
-          {/* Add Form Drawer/Modal */}
-          {isAddFridgeOpen && (
-            <form onSubmit={handleSaveFridge} className="bg-slate-800/90 border border-slate-700 p-5 rounded-3xl space-y-4 text-xs animate-in fade-in duration-200">
-              <div className="flex items-center justify-between border-b border-slate-700/80 pb-2">
-                <span className="font-bold text-sm text-emerald-400 flex items-center gap-2">
-                  <Plus className="w-4 h-4" />
-                  <span>ربط ثلاجة ذكية جديدة بمسجد</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setIsAddFridgeOpen(false)}
-                  className="p-1 text-slate-400 hover:text-white rounded-lg cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+      {/* Config Alert if Secret Key / SQL Pending */}
+      {(needsAdminKey || source === 'fallback') && (
+        <div className="p-4 bg-amber-950/60 border border-amber-700/70 rounded-2xl text-xs text-amber-200 space-y-1.5">
+          <div className="font-bold flex items-center gap-1.5 text-amber-300">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>إعداد قاعدة البيانات ومفتاح الخدمة في Supabase</span>
+          </div>
+          <p className="leading-relaxed">
+            {source === 'fallback'
+              ? 'جداول المساجد (mosques, charity_refrigerators, mosque_imam_assignments) لم تُفعّل بعد في قاعدة بيانات Supabase. نفّذ ملف supabase/migrations/20261205_mosque_refrigerators_imams.sql في محرر SQL.'
+              : 'تم الاتصال بقاعدة بيانات Supabase بنجاح.'}{' '}
+            {needsAdminKey &&
+              'ولإنشاء حسابات الأئمة وإدارة المساجد من هنا تلقائياً، أضف متغير SUPABASE_SECRET_KEY في إعدادات الخادم (.env.local / Hostinger).'}
+          </p>
+        </div>
+      )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-slate-300 font-bold mb-1">اسم المسجد:</label>
-                  <input
-                    type="text"
-                    required
-                    value={fridgeForm.mosque_name || ''}
-                    onChange={(e) => setFridgeForm({ ...fridgeForm, mosque_name: e.target.value })}
-                    placeholder="مثال: مسجد الجامعة الأردنية"
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-500"
-                  />
-                </div>
+      {errorMsg && (
+        <div className="p-3.5 bg-red-950/70 border border-red-700/70 rounded-2xl text-red-200 text-xs font-bold flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
 
-                <div>
-                  <label className="block text-slate-300 font-bold mb-1">المحافظة:</label>
-                  <select
-                    value={fridgeForm.governorate}
-                    onChange={(e) => setFridgeForm({ ...fridgeForm, governorate: e.target.value })}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-500 cursor-pointer"
-                  >
-                    {ALL_JORDAN_GOVERNORATES.map((g) => (
-                      <option key={g} value={g}>{g}</option>
-                    ))}
-                  </select>
-                </div>
+      {feedbackMsg && (
+        <div className="p-3.5 bg-emerald-950/70 border border-emerald-700/70 rounded-2xl text-emerald-200 text-xs font-bold flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
+          <span>{feedbackMsg}</span>
+        </div>
+      )}
 
-                <div>
-                  <label className="block text-slate-300 font-bold mb-1">المنطقة / الحي:</label>
-                  <input
-                    type="text"
-                    required
-                    value={fridgeForm.area || ''}
-                    onChange={(e) => setFridgeForm({ ...fridgeForm, area: e.target.value })}
-                    placeholder="مثال: الجبيهة"
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-500"
-                  />
-                </div>
-              </div>
+      {createdImamNotice && (
+        <div className="p-4 bg-emerald-950/80 border border-emerald-600/60 rounded-2xl text-xs space-y-1.5">
+          <div className="font-black text-emerald-300">
+            تم إنشاء حساب الإمام وربطه بمسجد {createdImamNotice.mosqueName} بنجاح
+          </div>
+          <p className="text-slate-200">
+            البريد المخصص للإمام: <strong dir="ltr">{createdImamNotice.email}</strong>
+          </p>
+          <p className="text-slate-300">
+            رابط دخول الإمام المباشر:{' '}
+            <strong dir="ltr" className="text-emerald-300">
+              https://wevo.click/imam
+            </strong>
+          </p>
+        </div>
+      )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-slate-300 font-bold mb-1">معرف جهاز الاستشعار (IoT Device ID):</label>
-                  <input
-                    type="text"
-                    value={fridgeForm.sensor_device_id || ''}
-                    onChange={(e) => setFridgeForm({ ...fridgeForm, sensor_device_id: e.target.value })}
-                    placeholder="مثال: IOT-SENS-AMM-07"
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-500 font-mono"
-                  />
-                </div>
+      {/* ===================== FORM 1: ADD MOSQUE & REFRIGERATOR ===================== */}
+      {isAddMosqueOpen && (
+        <form
+          onSubmit={handleAddMosque}
+          className="bg-slate-800/90 border border-slate-700 p-5 rounded-3xl space-y-4 text-xs"
+        >
+          <div className="flex items-center justify-between border-b border-slate-700 pb-2">
+            <span className="font-bold text-sm text-emerald-400">
+              إضافة مسجد وثلاجة خير جديدة
+            </span>
+            <button
+              type="button"
+              onClick={() => setIsAddMosqueOpen(false)}
+              className="p-1 text-slate-400 hover:text-white cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
 
-                <div>
-                  <label className="block text-slate-300 font-bold mb-1">الحالة المبدئية:</label>
-                  <select
-                    value={fridgeForm.status}
-                    onChange={(e) => setFridgeForm({ ...fridgeForm, status: e.target.value as CharityRefrigerator['status'] })}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-500 cursor-pointer"
-                  >
-                    <option value="food_available">يوجد طعام (Food Available)</option>
-                    <option value="empty">فارغة (Empty)</option>
-                    <option value="offline">غير متصل (Offline)</option>
-                  </select>
-                </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-slate-300 font-bold mb-1">اسم المسجد:</label>
+              <input
+                type="text"
+                required
+                value={mosqueName}
+                onChange={(e) => setMosqueName(e.target.value)}
+                placeholder="مثال: مسجد النور"
+                className="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-500"
+              />
+            </div>
 
-                <div>
-                  <label className="block text-slate-300 font-bold mb-1">عدد الوجبات التقديري:</label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={fridgeForm.estimated_meals_count ?? 20}
-                    onChange={(e) => setFridgeForm({ ...fridgeForm, estimated_meals_count: Number(e.target.value) })}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-500 font-mono"
-                  />
-                </div>
-              </div>
+            <div>
+              <label className="block text-slate-300 font-bold mb-1">المحافظة:</label>
+              <select
+                value={governorate}
+                onChange={(e) => setGovernorate(e.target.value)}
+                className="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-500 cursor-pointer"
+              >
+                {ALL_JORDAN_GOVERNORATES.map((g) => (
+                  <option key={g} value={g}>
+                    {g}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-              <div>
-                <label className="block text-slate-300 font-bold mb-1">العنوان بالتفصيل ومكان الثلاجة:</label>
-                <input
-                  type="text"
-                  value={fridgeForm.address || ''}
-                  onChange={(e) => setFridgeForm({ ...fridgeForm, address: e.target.value })}
-                  placeholder="مثال: مدخل صحن المسجد الخارجي، شارع الملكة رانيا"
-                  className="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-500"
-                />
-              </div>
+            <div>
+              <label className="block text-slate-300 font-bold mb-1">المنطقة / الحي:</label>
+              <input
+                type="text"
+                required
+                value={area}
+                onChange={(e) => setArea(e.target.value)}
+                placeholder="مثال: العبدلي"
+                className="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+          </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-700">
-                <button
-                  type="button"
-                  onClick={() => setIsAddFridgeOpen(false)}
-                  className="py-2 px-4 rounded-xl bg-slate-700 text-slate-300 font-bold cursor-pointer"
-                >
-                  إلغاء
-                </button>
-                <button
-                  type="submit"
-                  className="py-2 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer transition shadow-md"
-                >
-                  حفظ الثلاجة والربط
-                </button>
-              </div>
-            </form>
-          )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-slate-300 font-bold mb-1">العنوان الدقيق للمسجد:</label>
+              <input
+                type="text"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="مثال: شارع الملك حسين، العبدلي، عمان"
+                className="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-500"
+              />
+            </div>
 
-          {/* Table / List */}
-          <div className="overflow-x-auto rounded-2xl border border-slate-800">
-            <table className="w-full text-right text-xs">
-              <thead className="bg-slate-950 text-slate-400 text-[11px] font-bold">
-                <tr>
-                  <th className="p-3">المعرف والمسجد</th>
-                  <th className="p-3">المحافظة والمنطقة</th>
-                  <th className="p-3">حالة الحساس</th>
-                  <th className="p-3">الامتلاء والحرارة</th>
-                  <th className="p-3">بطارية الحساس</th>
-                  <th className="p-3">تغيير الحالة السريع</th>
-                  <th className="p-3 text-center">إجراءات</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/80 bg-slate-900/60 font-medium">
-                {refrigerators.map((fridge) => (
-                  <tr key={fridge.id} className="hover:bg-slate-800/40 transition">
-                    <td className="p-3">
-                      <div className="font-bold text-white">{fridge.mosque_name}</div>
-                      <div className="text-[10px] font-mono text-emerald-400">{fridge.id} • {fridge.sensor_device_id}</div>
-                    </td>
-                    <td className="p-3">
-                      <div>{fridge.governorate}</div>
-                      <div className="text-[10px] text-slate-400">{fridge.area}</div>
-                    </td>
-                    <td className="p-3">
-                      <span
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                          fridge.status === 'food_available'
-                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                            : fridge.status === 'empty'
-                            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                            : 'bg-slate-700 text-slate-300 border border-slate-600'
+            <div>
+              <label className="block text-slate-300 font-bold mb-1">مكان الثلاجة داخل/قرب المسجد:</label>
+              <input
+                type="text"
+                value={locationDescription}
+                onChange={(e) => setLocationDescription(e.target.value)}
+                placeholder="مثال: الساحة الخارجية بجانب المدخل الرئيسي"
+                className="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-slate-300 font-bold mb-1">اسم الثلاجة (اختياري):</label>
+            <input
+              type="text"
+              value={refrigeratorName}
+              onChange={(e) => setRefrigeratorName(e.target.value)}
+              placeholder="مثال: ثلاجة خير مسجد النور"
+              className="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-500"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-700">
+            <button
+              type="button"
+              onClick={() => setIsAddMosqueOpen(false)}
+              className="py-2 px-4 rounded-xl bg-slate-700 text-slate-200 font-bold cursor-pointer"
+            >
+              إلغاء
+            </button>
+            <button
+              type="submit"
+              className="py-2 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer"
+            >
+              حفظ المسجد والثلاجة
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* ===================== FORM 2: CREATE IMAM ACCOUNT ===================== */}
+      {isAddImamOpen && (
+        <form
+          onSubmit={handleCreateImam}
+          className="bg-slate-800/90 border border-slate-700 p-5 rounded-3xl space-y-4 text-xs"
+        >
+          <div className="flex items-center justify-between border-b border-slate-700 pb-2">
+            <span className="font-bold text-sm text-emerald-400">
+              إنشاء حساب إمام مسجد وتعيينه على ثلاجة الخير
+            </span>
+            <button
+              type="button"
+              onClick={() => setIsAddImamOpen(false)}
+              className="p-1 text-slate-400 hover:text-white cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-slate-300 font-bold mb-1">المسجد وثلاجته:</label>
+              <select
+                required
+                value={selectedMosqueId}
+                onChange={(e) => setSelectedMosqueId(e.target.value)}
+                className="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-500 cursor-pointer"
+              >
+                {refrigerators.map((r) => (
+                  <option key={r.mosque_id} value={r.mosque_id}>
+                    {r.mosque_name} ({r.governorate} - {r.area})
+                    {r.imam_assignment ? ' — مُعيّن بالفعل' : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-slate-300 font-bold mb-1">اسم الإمام أو المسؤول:</label>
+              <input
+                type="text"
+                required
+                value={imamFullName}
+                onChange={(e) => setImamFullName(e.target.value)}
+                placeholder="مثال: إمام مسجد النور"
+                className="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-slate-300 font-bold mb-1">
+                البريد الإلكتروني المخصص للإمام:
+              </label>
+              <input
+                type="email"
+                required
+                dir="ltr"
+                value={imamEmail}
+                onChange={(e) => setImamEmail(e.target.value)}
+                placeholder="imam.alnoor@wevo.click"
+                className="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-slate-300 font-bold mb-1">
+                كلمة المرور المخصصة للدخول (6 أحرف فأكثر):
+              </label>
+              <input
+                type="password"
+                required
+                minLength={6}
+                dir="ltr"
+                value={imamPassword}
+                onChange={(e) => setImamPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-700">
+            <button
+              type="button"
+              onClick={() => setIsAddImamOpen(false)}
+              className="py-2 px-4 rounded-xl bg-slate-700 text-slate-200 font-bold cursor-pointer"
+            >
+              إلغاء
+            </button>
+            <button
+              type="submit"
+              className="py-2 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer"
+            >
+              إنشاء الحساب وربطه بالمسجد
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* ===================== MOSQUES & IMAMS TABLE ===================== */}
+      <div className="overflow-x-auto rounded-2xl border border-slate-800">
+        <table className="w-full text-right text-xs">
+          <thead className="bg-slate-950 text-slate-400 text-[11px] font-bold">
+            <tr>
+              <th className="p-3">المسجد والثلاجة</th>
+              <th className="p-3">الموقع</th>
+              <th className="p-3">حالة الطعام الحالية</th>
+              <th className="p-3">الإمام المسؤول</th>
+              <th className="p-3">آخر تحديث</th>
+              <th className="p-3">تحديث الحالة</th>
+              <th className="p-3 text-center">إدارة</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-800/80 bg-slate-900/60 font-medium">
+            {isLoading ? (
+              <tr>
+                <td colSpan={7} className="p-6 text-center text-slate-400">
+                  جاري تحميل بيانات المساجد من قاعدة البيانات...
+                </td>
+              </tr>
+            ) : refrigerators.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="p-6 text-center text-slate-400">
+                  لا توجد مساجد مسجلة حالياً
+                </td>
+              </tr>
+            ) : (
+              refrigerators.map((fridge) => (
+                <tr key={fridge.id} className="hover:bg-slate-800/40 transition">
+                  <td className="p-3">
+                    <div className="font-bold text-white">{fridge.mosque_name}</div>
+                    <div className="text-[11px] text-emerald-400">{fridge.refrigerator_name}</div>
+                  </td>
+
+                  <td className="p-3">
+                    <div>
+                      {fridge.governorate} - {fridge.area}
+                    </div>
+                    <div className="text-[10px] text-slate-400">{fridge.location_description}</div>
+                  </td>
+
+                  <td className="p-3">
+                    <span
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border ${fridge.food_available
+                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                        : 'bg-slate-800 text-slate-300 border-slate-700'
                         }`}
-                      >
-                        <span
-                          className={`w-2 h-2 rounded-full ${
-                            fridge.status === 'food_available'
-                              ? 'bg-emerald-400'
-                              : fridge.status === 'empty'
-                              ? 'bg-amber-400'
-                              : 'bg-slate-400'
-                          }`}
-                        />
-                        <span>
-                          {fridge.status === 'food_available'
-                            ? `${fridge.estimated_meals_count} وجبة`
-                            : fridge.status === 'empty'
-                            ? 'فارغة'
-                            : 'Offline'}
-                        </span>
+                    >
+                      {fridge.food_available ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                      ) : (
+                        <XCircle className="w-3.5 h-3.5 text-slate-400" />
+                      )}
+                      <span>
+                        {fridge.food_available
+                          ? fridge.meals_count
+                            ? `متوفر (${fridge.meals_count} وجبة)`
+                            : 'متوفر طعام'
+                          : 'لا يوجد طعام'}
                       </span>
-                    </td>
-                    <td className="p-3">
-                      <div className="font-mono text-slate-300">{fridge.fill_percentage}% امتلاء</div>
-                      <div className="text-[10px] text-cyan-400 font-mono">{fridge.temperature_celsius}°C</div>
-                    </td>
-                    <td className="p-3 font-mono">
-                      <span className="text-emerald-400 font-bold">{fridge.sensor_battery_level}%</span>
-                    </td>
-                    <td className="p-3">
-                      <div className="flex items-center gap-1">
+                    </span>
+                  </td>
+
+                  <td className="p-3">
+                    {fridge.imam_assignment ? (
+                      <div>
+                        <div className="font-bold text-slate-100">
+                          {fridge.imam_assignment.full_name}
+                        </div>
+                        <div className="text-[11px] text-emerald-400 font-mono" dir="ltr">
+                          {fridge.imam_assignment.email}
+                        </div>
                         <button
                           type="button"
-                          onClick={() => handleToggleFridgeStatus(fridge.id, 'food_available')}
-                          className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-950/60 hover:bg-emerald-900 border border-emerald-700/60 text-emerald-300 cursor-pointer"
-                          title="ضبط كمتوفر"
+                          onClick={() =>
+                            handleDeleteImam(
+                              fridge.imam_assignment!.id,
+                              fridge.imam_assignment!.email
+                            )
+                          }
+                          className="text-[10px] text-red-400 hover:underline mt-0.5 cursor-pointer"
                         >
-                          طعام
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleToggleFridgeStatus(fridge.id, 'empty')}
-                          className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-950/60 hover:bg-amber-900 border border-amber-700/60 text-amber-300 cursor-pointer"
-                          title="ضبط كفارغ"
-                        >
-                          تفريغ
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleToggleFridgeStatus(fridge.id, 'offline')}
-                          className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 cursor-pointer"
-                          title="ضبط كغير متصل"
-                        >
-                          فصل
+                          إلغاء وحذف حساب الإمام
                         </button>
                       </div>
-                    </td>
-                    <td className="p-3 text-center">
+                    ) : (
+                      <span className="text-amber-300 text-[11px]">لم يُعيّن إمام بعد</span>
+                    )}
+                  </td>
+
+                  <td className="p-3 text-[11px] text-slate-300">
+                    {formatJordanDateTime(fridge.last_updated_at)}
+                  </td>
+
+                  <td className="p-3">
+                    <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => handleDeleteFridge(fridge.id)}
-                        className="p-1.5 text-red-400 hover:text-white rounded-lg hover:bg-red-950 cursor-pointer transition"
-                        title="حذف الثلاجة"
+                        onClick={() => handleToggleAvailability(fridge.id, true)}
+                        className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-emerald-950 hover:bg-emerald-900 border border-emerald-700 text-emerald-300 cursor-pointer"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        متوفر طعام
                       </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+                      <button
+                        type="button"
+                        onClick={() => handleToggleAvailability(fridge.id, false)}
+                        className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 cursor-pointer"
+                      >
+                        فارغة
+                      </button>
+                    </div>
+                  </td>
 
-      {/* ===================== TAB 2: RESTAURANTS MANAGEMENT ===================== */}
-      {activeTab === 'restaurants' && (
-        <div className="space-y-4">
-          
-          {/* Add Restaurant Form */}
-          {isAddRestOpen && (
-            <form onSubmit={handleSaveRestaurant} className="bg-slate-800/90 border border-slate-700 p-5 rounded-3xl space-y-4 text-xs animate-in fade-in duration-200">
-              <div className="flex items-center justify-between border-b border-slate-700/80 pb-2">
-                <span className="font-bold text-sm text-orange-400 flex items-center gap-2">
-                  <Utensils className="w-4 h-4" />
-                  <span>إضافة مطعم يقدم وجبات مجانية</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setIsAddRestOpen(false)}
-                  className="p-1 text-slate-400 hover:text-white rounded-lg cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-slate-300 font-bold mb-1">اسم المطعم:</label>
-                  <input
-                    type="text"
-                    required
-                    value={restForm.name || ''}
-                    onChange={(e) => setRestForm({ ...restForm, name: e.target.value })}
-                    placeholder="مثال: مطعم الأمانة الخيري"
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-orange-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-slate-300 font-bold mb-1">المحافظة:</label>
-                  <select
-                    value={restForm.governorate}
-                    onChange={(e) => setRestForm({ ...restForm, governorate: e.target.value })}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-orange-500 cursor-pointer"
-                  >
-                    {ALL_JORDAN_GOVERNORATES.map((g) => (
-                      <option key={g} value={g}>{g}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-slate-300 font-bold mb-1">المنطقة:</label>
-                  <input
-                    type="text"
-                    required
-                    value={restForm.area || ''}
-                    onChange={(e) => setRestForm({ ...restForm, area: e.target.value })}
-                    placeholder="مثال: وسط البلد"
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-orange-500"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-slate-300 font-bold mb-1">الوجبات المتاحة اليوم:</label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={restForm.available_meals_today ?? 30}
-                    onChange={(e) => setRestForm({ ...restForm, available_meals_today: Number(e.target.value) })}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-orange-500 font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-slate-300 font-bold mb-1">رقم الهاتف:</label>
-                  <input
-                    type="text"
-                    value={restForm.phone || ''}
-                    onChange={(e) => setRestForm({ ...restForm, phone: e.target.value })}
-                    placeholder="064619876"
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-orange-500 font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-slate-300 font-bold mb-1">أوقات التوزيع:</label>
-                  <input
-                    type="text"
-                    value={restForm.working_hours || ''}
-                    onChange={(e) => setRestForm({ ...restForm, working_hours: e.target.value })}
-                    placeholder="يومياً من 2:00 ظهراً حتى 6:00 مساءً"
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-orange-500"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-700">
-                <button
-                  type="button"
-                  onClick={() => setIsAddRestOpen(false)}
-                  className="py-2 px-4 rounded-xl bg-slate-700 text-slate-300 font-bold cursor-pointer"
-                >
-                  إلغاء
-                </button>
-                <button
-                  type="submit"
-                  className="py-2 px-5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-bold cursor-pointer transition shadow-md"
-                >
-                  حفظ المطعم
-                </button>
-              </div>
-            </form>
-          )}
-
-          {/* Restaurants List */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {restaurants.map((rest) => (
-              <div key={rest.id} className="bg-slate-800/80 border border-slate-700 p-4 rounded-2xl flex flex-col justify-between space-y-3">
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] text-orange-400 font-bold">
-                      {rest.governorate} • {rest.area}
-                    </span>
-                    <span className="px-2 py-0.5 bg-orange-500/20 text-orange-300 border border-orange-500/30 rounded-md font-mono text-[10px] font-bold">
-                      {rest.available_meals_today} وجبة
-                    </span>
-                  </div>
-                  <h4 className="text-sm font-bold text-white">{rest.name}</h4>
-                  <p className="text-[11px] text-slate-400 leading-snug">{rest.meal_type}</p>
-                  <p className="text-[10px] text-slate-500">{rest.working_hours}</p>
-                </div>
-
-                <div className="flex items-center justify-between border-t border-slate-700/80 pt-2">
-                  <span className="text-[10px] text-slate-400 font-mono">{rest.phone}</span>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteRestaurant(rest.id)}
-                    className="p-1 text-red-400 hover:text-white rounded hover:bg-red-950 cursor-pointer"
-                    title="حذف المطعم"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+                  <td className="p-3 text-center">
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteMosque(fridge.mosque_id, fridge.mosque_name)}
+                      className="p-1.5 text-red-400 hover:text-white rounded-lg hover:bg-red-950 cursor-pointer transition"
+                      title="حذف المسجد"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 };

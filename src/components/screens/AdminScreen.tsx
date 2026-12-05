@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import { useApp } from '@/lib/store/app-context';
-import { Store, Offer, Complaint } from '@/types';
 import {
   ShieldAlert,
   Store as StoreIcon,
@@ -15,14 +14,9 @@ import {
   Trash2,
   Edit3,
   LogOut,
-  Bell,
-  Check,
-  Radio,
-  HeartHandshake
+  Building2,
 } from 'lucide-react';
 import { AdminCharityManager } from '@/components/charity/AdminCharityManager';
-import { INITIAL_CHARITY_REFRIGERATORS, INITIAL_FREE_RESTAURANTS } from '@/lib/data/charity-data';
-import { CharityRefrigerator, FreeFoodRestaurant } from '@/types/charity';
 
 export const AdminScreen: React.FC = () => {
   const {
@@ -31,16 +25,11 @@ export const AdminScreen: React.FC = () => {
     offers,
     deleteOffer,
     complaints,
-    updateComplaintStatus,
     logout,
     setCurrentScreen
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<'stores' | 'offers' | 'staff' | 'content' | 'complaints' | 'charity'>('stores');
-
-  // Charity Network State
-  const [refrigerators, setRefrigerators] = useState<CharityRefrigerator[]>(INITIAL_CHARITY_REFRIGERATORS);
-  const [restaurants, setRestaurants] = useState<FreeFoodRestaurant[]>(INITIAL_FREE_RESTAURANTS);
 
   // Staff creation form
   const [newStaffEmail, setNewStaffEmail] = useState('');
@@ -192,8 +181,8 @@ export const AdminScreen: React.FC = () => {
                 : 'text-slate-300 hover:text-white hover:bg-slate-800'
             }`}
           >
-            <Radio className="w-3.5 h-3.5 text-emerald-400" />
-            <span>ثلاجات الخير وحساسات IoT ({refrigerators.length})</span>
+            <Building2 className="w-3.5 h-3.5 text-emerald-400" />
+            <span>ثلاجات الخير وأئمة المساجد</span>
           </button>
         </nav>
       </header>
@@ -511,15 +500,8 @@ export const AdminScreen: React.FC = () => {
           </div>
         )}
 
-        {/* Tab: Charity Network & IoT Management */}
-        {activeTab === 'charity' && (
-          <AdminCharityManager
-            refrigerators={refrigerators}
-            restaurants={restaurants}
-            onUpdateRefrigerators={setRefrigerators}
-            onUpdateRestaurants={setRestaurants}
-          />
-        )}
+        {/* Tab: Charity Mosques, Refrigerators & Imams Management */}
+        {activeTab === 'charity' && <AdminCharityManager />}
       </main>
     </div>
   );

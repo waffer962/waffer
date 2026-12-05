@@ -1,63 +1,66 @@
-export type RefrigeratorStatus = 'food_available' | 'empty' | 'offline' | 'unknown';
-
-export interface Mosque {
+export interface MosqueRecord {
   id: string;
+  slug: string;
   name: string;
   governorate: string;
   area: string;
   address: string;
   lat: number;
   lng: number;
-  imam_name?: string;
-  contact_phone?: string;
+  is_active: boolean;
+  created_at?: string;
 }
 
-export interface CharityRefrigerator {
-  id: string; // e.g. FRIDGE-AMM-001
+export interface PublicCharityRefrigerator {
+  id: string;
+  code: string;
   mosque_id: string;
   mosque_name: string;
   governorate: string;
   area: string;
   address: string;
+  location_description: string;
   lat: number;
   lng: number;
-  status: RefrigeratorStatus;
-  fill_percentage: number; // 0 - 100%
-  temperature_celsius: number; // e.g. 4.0 °C
-  food_description: string;
-  estimated_meals_count: number;
-  last_sensor_update: string; // ISO string
-  last_restocked_at?: string;
-  sensor_device_id: string; // e.g. IOT-SENS-8841
-  sensor_battery_level: number; // 0 - 100%
-  sensor_signal_strength: 'excellent' | 'good' | 'weak' | 'offline';
-  notes?: string;
-  is_demo?: boolean;
+  refrigerator_name: string;
+  food_available: boolean;
+  meals_count: number | null;
+  food_types: string | null;
+  notes: string | null;
+  last_updated_at: string;
 }
 
-export interface FreeFoodRestaurant {
+export interface ImamAssignmentSummary {
   id: string;
-  name: string;
-  governorate: string;
-  area: string;
-  address: string;
-  lat: number;
-  lng: number;
-  phone: string;
-  available_meals_today: number;
-  meal_type: string;
-  working_hours: string;
-  instructions: string;
-  sponsor_name?: string;
-  image_url?: string;
+  user_id: string;
+  email: string;
+  full_name: string;
+  mosque_id: string;
+  refrigerator_id: string;
+  is_active: boolean;
+  created_at: string;
 }
 
-export interface CharityNetworkStats {
-  totalRefrigerators: number;
-  availableRefrigerators: number;
-  emptyRefrigerators: number;
-  offlineRefrigerators: number;
-  totalRestaurants: number;
-  totalMealsAvailable: number;
-  totalBeneficiariesToday: number;
+export interface AdminCharityRefrigerator extends PublicCharityRefrigerator {
+  imam_assignment: ImamAssignmentSummary | null;
+}
+
+export interface ImamPortalPayload {
+  imam: {
+    user_id: string;
+    full_name: string;
+    email: string;
+  };
+  mosque: MosqueRecord;
+  refrigerator: {
+    id: string;
+    code: string;
+    name: string;
+    location_description: string;
+    food_available: boolean;
+    meals_count: number | null;
+    food_types: string | null;
+    notes: string | null;
+    last_updated_at: string;
+  };
 }

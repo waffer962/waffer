@@ -12,10 +12,15 @@ export async function GET(request: Request) {
 
   if (code) {
     const cookieStore = await cookies();
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://qdbcyqusgmqayyswaotp.supabase.co';
-    const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_Y-pioxtwjYryBfensuQ9oQ_Gxwwl-f8';
+    const supabaseUrl =
+      process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://qdbcyqusgmqayyswaotp.supabase.co';
+    const supabaseKey =
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+      'sb_publishable_Y-pioxtwjYryBfensuQ9oQ_Gxwwl-f8';
 
-    const response = NextResponse.redirect(`${siteUrl}${next}`);
+    const cookiesToApply: Array<{ name: string; value: string; options: Record<string, unknown> }> =
+      [];
 
     const supabase = createServerClient(supabaseUrl, supabaseKey, {
       cookies: {
@@ -25,14 +30,42 @@ export async function GET(request: Request) {
         setAll(cookiesToSet) {
           cookiesToSet.forEach(({ name, value, options }) => {
             cookieStore.set(name, value, options);
-            response.cookies.set(name, value, options);
+            cookiesToApply.push({ name, value, options: options as Record<string, unknown> });
           });
         },
       },
     });
 
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
+      const isSafeRelativePath = next.startsWith('/') && !next.startsWith('//') && !next.includes('\\');
+      let destination = `${siteUrl}${isSafeRelativePath ? next : '/'}`;
+
+      // Immediately isolate Imam accounts on server OAuth callback redirect
+      if (data?.user) {
+        const isImamMetadata = data.user.app_metadata?.role === 'imam';
+        let isImamProfile = isImamMetadata;
+
+        if (!isImamProfile) {
+          const { data: profile } = await supabase
+            .from('profiles')
+            .select('role')
+            .eq('id', data.user.id)
+            .maybeSingle();
+          if (profile?.role === 'imam') {
+            isImamProfile = true;
+          }
+        }
+
+        if (isImamProfile) {
+          destination = `${siteUrl}/imam`;
+        }
+      }
+
+      const response = NextResponse.redirect(destination);
+      cookiesToApply.forEach(({ name, value, options }) => {
+        response.cookies.set(name, value, options);
+      });
       return response;
     }
   }

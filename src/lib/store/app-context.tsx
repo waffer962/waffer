@@ -10,7 +10,8 @@ import {
   Offer,
   Reservation,
   AppNotification,
-  Complaint
+  Complaint,
+  UserLog
 } from '@/types';
 import {
   INITIAL_STORES,
@@ -19,7 +20,6 @@ import {
   INITIAL_NOTIFICATIONS,
   INITIAL_COMPLAINTS
 } from '@/lib/mock-data';
-import { UserLog } from '@/app/api/sync/route';
 import { createClient } from '@/lib/supabase/client';
 
 // Helper to play synthesized urgent audio alert using Web Audio API
@@ -113,8 +113,8 @@ interface AppContextType {
   completeGoogleRegistration: (role: 'customer' | 'store_owner', phone?: string) => Promise<void>;
   signInWithOtp: (email: string) => Promise<{ success: boolean; error?: string }>;
   verifyOtp: (email: string, token: string) => Promise<{ success: boolean; error?: string }>;
-  loginAsGoogle: (email: string, name: string, phone: string, roleChoice?: 'customer' | 'store_owner', password?: string) => void;
-  loginAsStaffOrAdmin: (email: string, role: 'admin' | 'staff') => void;
+  loginAsGoogle: (email: string, name: string, phone: string, roleChoice?: 'customer' | 'store_owner') => void;
+  loginAsStaffOrAdmin: () => void;
   loginWithEmail: (email: string, password?: string) => Promise<{ success: boolean; role?: UserRole; error?: string }>;
   loginAsGuest: () => void;
   logout: () => void;
@@ -210,15 +210,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             setCurrentUser(userProfile);
             setCurrentUserRole(profile.role);
             persistSession(userProfile, profile.role);
-            const target: AppScreen =
-              profile.role === 'store_owner'
-                ? 'store'
-                : profile.role === 'admin'
-                ? 'admin'
-                : profile.role === 'staff'
-                ? 'staff'
-                : 'customer';
-            setCurrentScreen((prev) => (prev === 'splash' || prev === 'login' ? target : prev));
+            if (profile.role === 'imam') {
+              if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/imam')) {
+                window.location.replace('/imam');
+              }
+            } else {
+              const target: AppScreen =
+                profile.role === 'store_owner'
+                  ? 'store'
+                  : profile.role === 'admin'
+                  ? 'admin'
+                  : profile.role === 'staff'
+                  ? 'staff'
+                  : 'customer';
+              setCurrentScreen((prev) => (prev === 'splash' || prev === 'login' ? target : prev));
+            }
           } else {
             // New Google user: forward to role selection step
             const gUser: GoogleAuthUser = {
@@ -263,8 +269,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setCurrentUser(userProfile);
           setCurrentUserRole(profile.role);
           persistSession(userProfile, profile.role);
-          const targetScreen: AppScreen = profile.role === 'store_owner' ? 'store' : profile.role === 'admin' ? 'admin' : profile.role === 'staff' ? 'staff' : 'customer';
-          setCurrentScreen(targetScreen);
+          if (profile.role === 'imam') {
+            if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/imam')) {
+              window.location.replace('/imam');
+            }
+          } else {
+            const targetScreen: AppScreen = profile.role === 'store_owner' ? 'store' : profile.role === 'admin' ? 'admin' : profile.role === 'staff' ? 'staff' : 'customer';
+            setCurrentScreen(targetScreen);
+          }
         } else {
           // New user: must choose role
           const gUser: GoogleAuthUser = {
@@ -786,15 +798,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setCurrentUser(userProfile);
           setCurrentUserRole(profile.role);
           persistSession(userProfile, profile.role);
-          const targetScreen: AppScreen =
-            profile.role === 'store_owner'
-              ? 'store'
-              : profile.role === 'admin'
-              ? 'admin'
-              : profile.role === 'staff'
-              ? 'staff'
-              : 'customer';
-          setCurrentScreen(targetScreen);
+          if (profile.role === 'imam') {
+            if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/imam')) {
+              window.location.replace('/imam');
+            }
+          } else {
+            const targetScreen: AppScreen =
+              profile.role === 'store_owner'
+                ? 'store'
+                : profile.role === 'admin'
+                ? 'admin'
+                : profile.role === 'staff'
+                ? 'staff'
+                : 'customer';
+            setCurrentScreen(targetScreen);
+          }
         } else {
           const gUser: GoogleAuthUser = {
             id: user.id,
@@ -857,7 +875,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           email: profileData.email,
           full_name: profileData.full_name,
           phone: profileData.phone,
-          password: 'GoogleOAuth-Protected',
           role: role
         }
       })
@@ -925,15 +942,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setCurrentUser(userProfile);
           setCurrentUserRole(profile.role);
           persistSession(userProfile, profile.role);
-          setCurrentScreen(
-            profile.role === 'store_owner'
-              ? 'store'
-              : profile.role === 'admin'
-              ? 'admin'
-              : profile.role === 'staff'
-              ? 'staff'
-              : 'customer'
-          );
+          if (profile.role === 'imam') {
+            if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/imam')) {
+              window.location.replace('/imam');
+            }
+          } else {
+            setCurrentScreen(
+              profile.role === 'store_owner'
+                ? 'store'
+                : profile.role === 'admin'
+                ? 'admin'
+                : profile.role === 'staff'
+                ? 'staff'
+                : 'customer'
+            );
+          }
         } else {
           setGoogleAuthUser({
             id: data.user.id,
@@ -992,7 +1015,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setCurrentScreen(targetScreen);
         persistSession(profile, role);
 
-        // Sync log with server
+        // Sync login audit metadata with server (never send credentials)
         fetch('/api/sync', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1003,7 +1026,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               email: cleanEmail,
               full_name: profile.full_name,
               phone: profile.phone,
-              password: cleanPass,
               role: role,
               permissions: data.user.permissions
             }
@@ -1025,11 +1047,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const loginAsGoogle = (email: string, name: string, phone: string, roleChoice: 'customer' | 'store_owner' = 'customer', password?: string) => {
+  const loginAsGoogle = (email: string, name: string, phone: string, roleChoice: 'customer' | 'store_owner' = 'customer') => {
     const userEmail = email.trim();
     const userName = name.trim();
     const userPhone = phone.trim();
-    const userPassword = (password || '').trim() || 'GooglePass-Secured';
 
     const profile: Profile = {
       id: `google-${Date.now()}`,
@@ -1055,15 +1076,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           email: userEmail,
           full_name: userName,
           phone: userPhone,
-          password: userPassword,
           role: roleChoice
         }
       })
     }).catch(() => {});
   };
 
-  const loginAsStaffOrAdmin = (email: string, role: 'admin' | 'staff') => {
-    loginWithEmail(email, role === 'admin' ? 'admin123' : 'staff123');
+  const loginAsStaffOrAdmin = () => {
+    setCurrentScreen('admin_login');
   };
 
   const loginAsGuest = () => {
@@ -1079,6 +1099,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch {
       // ignore
     }
+    fetch('/api/auth/staff-logout', { method: 'POST' }).catch(() => {});
     localStorage.removeItem(SESSION_STORAGE_KEY);
     setGoogleAuthUser(null);
     setCurrentUser(null);

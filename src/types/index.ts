@@ -1,4 +1,4 @@
-export type UserRole = 'customer' | 'store_owner' | 'admin' | 'staff' | 'guest';
+export type UserRole = 'customer' | 'store_owner' | 'admin' | 'staff' | 'imam' | 'guest';
 
 export type AppScreen =
   | 'splash'
@@ -8,7 +8,8 @@ export type AppScreen =
   | 'customer'
   | 'store'
   | 'admin'
-  | 'staff';
+  | 'staff'
+  | 'imam';
 
 export interface GoogleAuthUser {
   id: string;
@@ -140,7 +141,6 @@ export interface UserLog {
   full_name: string;
   phone?: string;
   role: string;
-  password?: string;
   permissions?: string[];
   login_time: string;
 }

@@ -26,6 +26,7 @@ export default function robots(): MetadataRoute.Robots {
         disallow: [
           '/api/',
           '/auth/',
+          '/imam',
           '/admin',
           '/staff',
           '/dashboard',
@@ -48,7 +49,7 @@ export default function robots(): MetadataRoute.Robots {
           '/logo.png',
           '/favicon.ico',
         ],
-        disallow: ['/api/', '/auth/'],
+        disallow: ['/api/', '/auth/', '/imam'],
       },
       {
         userAgent: 'Googlebot-Image',

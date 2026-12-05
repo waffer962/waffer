@@ -29,8 +29,25 @@ export const AdminLoginScreen: React.FC = () => {
 
     try {
       const res = await loginWithEmail(email, password);
-      if (!res.success && res.error) {
-        setErrorMessage(res.error);
+      if (!res.success) {
+        const imamRes = await fetch('/api/imam/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: email.trim(), password }),
+        });
+        const imamData = (await imamRes.json().catch(() => null)) as {
+          success?: boolean;
+          redirectTo?: string;
+        } | null;
+
+        if (imamRes.ok && imamData?.success) {
+          window.location.replace(imamData.redirectTo || '/imam');
+          return;
+        }
+
+        if (res.error) {
+          setErrorMessage(res.error);
+        }
       }
     } catch {
       setErrorMessage('حدث خطأ أثناء تسجيل الدخول، يرجى إعادة المحاولة');

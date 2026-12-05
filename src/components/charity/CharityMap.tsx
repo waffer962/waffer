@@ -1,22 +1,19 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
-import { CharityRefrigerator } from '@/types/charity';
-import { getGoogleMapsDirectionsUrl, calculateDistanceKm, GOVERNORATE_COORDINATES } from '@/lib/data/charity-data';
+import { PublicCharityRefrigerator } from '@/types/charity';
 import {
-  MapPin,
-  Navigation,
-  ExternalLink,
-  CheckCircle2,
-  Clock,
-  Compass,
-  Thermometer,
-} from 'lucide-react';
+  getGoogleMapsDirectionsUrl,
+  calculateDistanceKm,
+  GOVERNORATE_COORDINATES,
+  formatJordanDateTime,
+} from '@/lib/data/charity-data';
+import { MapPin, Navigation, ExternalLink, Compass, Clock } from 'lucide-react';
 
 interface CharityMapProps {
-  refrigerators: CharityRefrigerator[];
+  refrigerators: PublicCharityRefrigerator[];
   userLocation: { lat: number; lng: number } | null;
-  onSelectRefrigerator: (refrigerator: CharityRefrigerator) => void;
+  onSelectRefrigerator: (refrigerator: PublicCharityRefrigerator) => void;
   selectedGovernorate: string;
 }
 
@@ -32,7 +29,6 @@ export const CharityMap: React.FC<CharityMapProps> = ({
         ? refrigerators
         : refrigerators.filter((r) => r.governorate === selectedGovernorate);
 
-    // Calculate distance if user location available
     if (userLocation) {
       list = [...list].sort((a, b) => {
         const distA = calculateDistanceKm(userLocation.lat, userLocation.lng, a.lat, a.lng);
@@ -44,20 +40,18 @@ export const CharityMap: React.FC<CharityMapProps> = ({
     return list;
   }, [refrigerators, selectedGovernorate, userLocation]);
 
-  const [activeFridge, setActiveFridge] = useState<CharityRefrigerator | null>(
-    filteredRefrigerators[0] || null
+  const [activeFridgeId, setActiveFridgeId] = useState<string | null>(
+    filteredRefrigerators[0]?.id || null
   );
 
-  // Sync active fridge when filtered list changes
-  React.useEffect(() => {
-    if (filteredRefrigerators.length > 0) {
-      setActiveFridge(filteredRefrigerators[0]);
-    } else {
-      setActiveFridge(null);
-    }
-  }, [filteredRefrigerators]);
+  const activeFridge = useMemo(() => {
+    return (
+      filteredRefrigerators.find((f) => f.id === activeFridgeId) ||
+      filteredRefrigerators[0] ||
+      null
+    );
+  }, [filteredRefrigerators, activeFridgeId]);
 
-  // Center coordinate for Google Maps embed
   const mapCenter = useMemo(() => {
     if (activeFridge) {
       return `${activeFridge.lat},${activeFridge.lng}`;
@@ -69,7 +63,6 @@ export const CharityMap: React.FC<CharityMapProps> = ({
     if (userLocation) {
       return `${userLocation.lat},${userLocation.lng}`;
     }
-    // Default: Amman, Jordan
     return '31.9539,35.9106';
   }, [activeFridge, selectedGovernorate, userLocation]);
 
@@ -88,7 +81,7 @@ export const CharityMap: React.FC<CharityMapProps> = ({
               خريطة Google التفاعلية لثلاجات المساجد
             </h3>
             <p className="text-[11px] text-slate-300">
-              اختر أي مسجد لعرض موقعه المباشر والانتقال إليه فوراً عبر تطبيق خرائط Google
+              اختر المسجد لعرض موقعه والانتقال إليه مباشرة عبر تطبيق خرائط Google
             </p>
           </div>
         </div>
@@ -98,49 +91,45 @@ export const CharityMap: React.FC<CharityMapProps> = ({
             href={getGoogleMapsDirectionsUrl(activeFridge.lat, activeFridge.lng)}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md transition shrink-0"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow-md transition shrink-0"
           >
             <Navigation className="w-4 h-4" />
-            <span>فتح المسار المباشر في خرائط Google</span>
+            <span>فتح المسار في خرائط Google</span>
           </a>
         )}
       </div>
 
       {/* Main Grid: Google Maps View + Mosque Quick List */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[520px]">
-        {/* Left Side: Real Google Maps Iframe */}
-        <div className="lg:col-span-8 relative bg-slate-950 flex flex-col min-h-[380px] lg:min-h-[520px]">
+      <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[500px]">
+        <div className="lg:col-span-8 relative bg-slate-950 flex flex-col min-h-[360px] lg:min-h-[500px]">
           <iframe
-            title="خريطة Google التفاعلية"
+            title="خريطة Google لثلاجات الخير في المساجد"
             src={embedUrl}
-            className="w-full h-full min-h-[380px] lg:min-h-[520px] border-0"
+            className="w-full h-full min-h-[360px] lg:min-h-[500px] border-0"
             loading="lazy"
             allowFullScreen
           />
 
-          {/* Floating active fridge info box over the map */}
           {activeFridge && (
             <div className="absolute bottom-3 inset-x-3 sm:inset-x-6 z-10 bg-slate-900/95 backdrop-blur-md border border-slate-700/90 rounded-2xl p-3.5 shadow-2xl text-white">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-black text-sm text-white">
                       {activeFridge.mosque_name}
                     </span>
                     <span
                       className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-                        activeFridge.status === 'food_available'
+                        activeFridge.food_available
                           ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                          : activeFridge.status === 'empty'
-                          ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
                           : 'bg-slate-700 text-slate-300'
                       }`}
                     >
-                      {activeFridge.status === 'food_available'
-                        ? `متوفر طعام (${activeFridge.estimated_meals_count} وجبة)`
-                        : activeFridge.status === 'empty'
-                        ? 'الثلاجة فارغة حالياً'
-                        : 'غير متاح للتوزيع حالياً'}
+                      {activeFridge.food_available
+                        ? activeFridge.meals_count
+                          ? `متوفر طعام (${activeFridge.meals_count} وجبة)`
+                          : 'متوفر طعام'
+                        : 'لا يوجد طعام حالياً'}
                     </span>
                   </div>
                   <p className="text-xs text-slate-300 flex items-center gap-1.5">
@@ -174,11 +163,11 @@ export const CharityMap: React.FC<CharityMapProps> = ({
         </div>
 
         {/* Right Side: Mosques List */}
-        <div className="lg:col-span-4 bg-slate-900/90 border-t lg:border-t-0 lg:border-r border-slate-800 flex flex-col max-h-[520px]">
+        <div className="lg:col-span-4 bg-slate-900/90 border-t lg:border-t-0 lg:border-r border-slate-800 flex flex-col max-h-[500px]">
           <div className="p-3 bg-slate-800/60 border-b border-slate-800 flex items-center justify-between text-xs text-slate-300">
             <span className="font-bold">قائمة المساجد ({filteredRefrigerators.length})</span>
             {userLocation && (
-              <span className="text-emerald-400 font-bold text-[11px]">✓ مرتبة بالأقرب لموقعك</span>
+              <span className="text-emerald-400 font-bold text-[11px]">مرتبة بالأقرب لموقعك</span>
             )}
           </div>
 
@@ -197,7 +186,7 @@ export const CharityMap: React.FC<CharityMapProps> = ({
                 return (
                   <div
                     key={fridge.id}
-                    onClick={() => setActiveFridge(fridge)}
+                    onClick={() => setActiveFridgeId(fridge.id)}
                     className={`p-3 rounded-2xl cursor-pointer transition text-right space-y-2 ${
                       isSelected
                         ? 'bg-emerald-950/40 border border-emerald-500/40'
@@ -223,42 +212,28 @@ export const CharityMap: React.FC<CharityMapProps> = ({
 
                     <div className="flex items-center justify-between text-[11px] pt-1">
                       <span
-                        className={`font-bold flex items-center gap-1 ${
-                          fridge.status === 'food_available'
-                            ? 'text-emerald-400'
-                            : fridge.status === 'empty'
-                            ? 'text-amber-400'
-                            : 'text-slate-400'
+                        className={`font-bold flex items-center gap-1.5 ${
+                          fridge.food_available ? 'text-emerald-400' : 'text-slate-400'
                         }`}
                       >
                         <span
                           className={`w-2 h-2 rounded-full ${
-                            fridge.status === 'food_available'
-                              ? 'bg-emerald-400'
-                              : fridge.status === 'empty'
-                              ? 'bg-amber-400'
-                              : 'bg-slate-400'
+                            fridge.food_available ? 'bg-emerald-400' : 'bg-slate-400'
                           }`}
                         />
                         <span>
-                          {fridge.status === 'food_available'
-                            ? `متوفر (${fridge.estimated_meals_count} وجبة)`
-                            : fridge.status === 'empty'
-                            ? 'فارغة حالياً'
-                            : 'غير متاح'}
+                          {fridge.food_available
+                            ? fridge.meals_count
+                              ? `متوفر (${fridge.meals_count} وجبة)`
+                              : 'متوفر طعام'
+                            : 'لا يوجد طعام حالياً'}
                         </span>
                       </span>
 
-                      <a
-                        href={getGoogleMapsDirectionsUrl(fridge.lat, fridge.lng)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1 text-emerald-400 hover:text-emerald-300 font-bold hover:underline"
-                      >
-                        <span>خرائط Google</span>
-                        <Navigation className="w-3 h-3" />
-                      </a>
+                      <span className="text-[10px] text-slate-400 inline-flex items-center gap-1">
+                        <Clock className="w-3 h-3" />
+                        <span>{formatJordanDateTime(fridge.last_updated_at)}</span>
+                      </span>
                     </div>
                   </div>
                 );
@@ -271,11 +246,11 @@ export const CharityMap: React.FC<CharityMapProps> = ({
       {/* Footer Info */}
       <div className="p-3 bg-slate-950 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400 px-4">
         <span>
-          إجمالي الثلاجات المعروضة:{' '}
+          إجمالي المساجد المعروضة:{' '}
           <strong className="text-emerald-400 font-mono">{filteredRefrigerators.length}</strong>
         </span>
         <span className="text-[11px]">
-          تفتح جميع الاتجاهات مباشرة داخل تطبيق خرائط Google الرسمي
+          يتم تحديث حالة كل ثلاجة مباشرة من قِبل إمام أو مسؤول المسجد
         </span>
       </div>
     </div>
