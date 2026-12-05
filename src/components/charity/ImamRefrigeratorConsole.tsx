@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { ImamPortalPayload } from '@/types/charity';
 import { formatJordanDateTime } from '@/lib/data/charity-data';
 import { WafferLogo } from '@/components/ui/WafferLogo';
@@ -16,6 +17,8 @@ import {
   EyeOff,
   Save,
   AlertCircle,
+  Moon,
+  ArrowRight,
 } from 'lucide-react';
 
 interface ImamRefrigeratorConsoleProps {
@@ -152,8 +155,9 @@ export const ImamRefrigeratorConsole: React.FC<ImamRefrigeratorConsoleProps> = (
           <div className="flex flex-col items-center text-center space-y-3">
             <WafferLogo size="md" showText={false} />
             <div className="space-y-1">
-              <span className="inline-block text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
-                بوابة مسؤولي ثلاجات الخير بالمساجد
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
+                <Moon className="w-3.5 h-3.5 text-emerald-700" />
+                <span>بوابة مسؤولي ثلاجات الخير بالمساجد</span>
               </span>
               <h1 className="text-xl sm:text-2xl font-black text-slate-900 pt-1">
                 إدارة ثلاجة الخير بالمسجد
@@ -182,7 +186,7 @@ export const ImamRefrigeratorConsole: React.FC<ImamRefrigeratorConsoleProps> = (
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="imam@waffer.jo"
+                  placeholder="imam.alnoor@wevo.click"
                   dir="ltr"
                   autoComplete="email"
                   className="w-full bg-slate-50 border border-slate-300 rounded-2xl py-3 px-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-600 focus:bg-white transition"
@@ -226,9 +230,18 @@ export const ImamRefrigeratorConsole: React.FC<ImamRefrigeratorConsoleProps> = (
             </button>
           </form>
 
-          <p className="text-[11px] text-center text-slate-500 pt-2 border-t border-slate-100">
-            هذه البوابة مخصصة فقط لأئمة المساجد المعتمدين ولا تتيح التسجيل الذاتي.
-          </p>
+          <div className="pt-3 border-t border-slate-100 flex flex-col items-center gap-2 text-center">
+            <p className="text-[11px] text-slate-500">
+              هذه البوابة مخصصة فقط لأئمة المساجد المعتمدين ولا تتيح التسجيل الذاتي.
+            </p>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:text-emerald-800 transition"
+            >
+              <ArrowRight className="w-3.5 h-3.5" />
+              <span>العودة إلى شاشة الدخول الرئيسية</span>
+            </Link>
+          </div>
         </div>
       </div>
     );

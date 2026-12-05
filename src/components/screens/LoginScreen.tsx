@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/lib/store/app-context';
-import { Shield, ArrowRight, Loader2 } from 'lucide-react';
+import { Shield, ArrowRight, Loader2, Moon } from 'lucide-react';
 import { WafferLogo } from '@/components/ui/WafferLogo';
 
 const GOOGLE_CLIENT_ID = '848608632133-puqq77s1ltnlhbi8891jcksop0ieqfeg.apps.googleusercontent.com';
@@ -106,8 +106,17 @@ export const LoginScreen: React.FC = () => {
       {/* Container Card */}
       <div className="max-w-md w-full bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-sm flex flex-col justify-between space-y-5">
         
-        {/* Top Bar with English "Admin" button only */}
-        <div className="flex items-center justify-end pb-1">
+        {/* Top Bar with Mosque Imam Login (Crescent) & "Admin" buttons */}
+        <div className="flex items-center justify-end gap-2 pb-1">
+          <Link
+            href="/imam"
+            className="group inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 hover:text-emerald-950 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-xl border border-emerald-200 transition cursor-pointer"
+            title="دخول إمام المسجد لتحديث ثلاجة الخير"
+          >
+            <Moon className="w-3.5 h-3.5 text-emerald-700 group-hover:scale-110 transition" />
+            <span className="font-bold">دخول المسجد</span>
+          </Link>
+
           <button
             type="button"
             onClick={() => setCurrentScreen('admin_login')}
