@@ -54,15 +54,36 @@ CREATE TRIGGER trg_prevent_profile_role_escalation
   FOR EACH ROW
   EXECUTE FUNCTION public.prevent_profile_role_escalation();
 
+-- Security Helper Functions (defined before RLS policies to prevent recursion)
+CREATE OR REPLACE FUNCTION public.current_user_role()
+RETURNS TEXT
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT role FROM public.profiles WHERE id = auth.uid();
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_admin_user()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE id = auth.uid() AND role = 'admin'
+  );
+$$;
+
 -- Lock down profiles RLS so users only read/write their own profile (drops legacy open SELECT policy)
 DROP POLICY IF EXISTS "Public profiles are readable" ON public.profiles;
 DROP POLICY IF EXISTS "Users read own profile and Admins read all" ON public.profiles;
 CREATE POLICY "Users read own profile and Admins read all" ON public.profiles
   FOR SELECT TO authenticated
-  USING (
-    auth.uid() = id
-    OR EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = auth.uid() AND p.role = 'admin')
-  );
+  USING (auth.uid() = id OR public.is_admin_user());
 
 DROP POLICY IF EXISTS "Users can insert own profile" ON public.profiles;
 CREATE POLICY "Users can insert own profile" ON public.profiles

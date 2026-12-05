@@ -16,7 +16,8 @@ function loadEnvLocal() {
     if (eqIndex <= 0) continue;
     const key = line.slice(0, eqIndex).trim();
     const val = line.slice(eqIndex + 1).trim();
-    if (!(key in process.env)) {
+    const existing = process.env[key];
+    if (!existing || existing.includes('your_secret_key_here')) {
       process.env[key] = val;
     }
   }
