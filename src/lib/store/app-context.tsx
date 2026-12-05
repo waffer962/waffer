@@ -160,7 +160,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const isAdmin = currentUserRole === 'admin';
 
-  // 1. Restore Persistent Session into state on mount
+  // 1. Restore Persistent Session & Handle Deep-Link Query Params on mount
   useEffect(() => {
     try {
       const saved = localStorage.getItem(SESSION_STORAGE_KEY);
@@ -169,6 +169,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (user && role && role !== 'guest') {
           setCurrentUser(user);
           setCurrentUserRole(role);
+        }
+      }
+      if (typeof window !== 'undefined') {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('tab') === 'charity' || params.get('screen') === 'customer' || params.get('q')) {
+          setCurrentScreen('customer');
         }
       }
     } catch {

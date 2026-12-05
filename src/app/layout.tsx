@@ -1,16 +1,22 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { SITE_URL, SITE_NAME } from "@/lib/seo";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://wevo.click";
+export const viewport: Viewport = {
+  themeColor: "#059669",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "وفر | Waffer - منصة فائض الطعام وعروض التوفير في الأردن",
     template: "%s | وفر Waffer Jordan",
   },
   description:
-    "منصة وتطبيق وفر (Waffer Jordan) المنصة الأردنية الرائدة للحد من هدر الطعام وتوفير نفقات الوجبات. اشترِ فائض الوجبات الطازجة من المخابز والمطاعم بنصف السعر أو احصل على وجبات مجانية لوجه الله. استلام فوري ودفع كاش في عمان وكافة محافظات الأردن.",
+    "منصة وتطبيق وفر (Waffer Jordan) المنصة الأردنية الرائدة للحد من هدر الطعام وتوفير نفقات الوجبات. اشترِ فائض الوجبات الطازجة من المخابز والمطاعم بنصف السعر أو تصفح ثلاجات الخير في مساجد الأردن.",
   keywords: [
     "وفر",
     "وفّر",
@@ -28,19 +34,32 @@ export const metadata: Metadata = {
     "وجبات مجانية",
     "طعام رخيص عمان",
     "مخابز عمان",
+    "ثلاجات الخير",
     "حفظ النعمة",
     "food waste jordan",
     "surplus food jordan",
     "wevo.click",
-    "waffer.jo"
   ],
-  authors: [{ name: "منصة وفّـر | Waffer Platform", url: siteUrl }],
-  creator: "فريق تطوير وفّـر - Waffer Team",
-  publisher: "وفّـر Waffer Jordan",
-  applicationName: "Waffer App | تطبيق وفر",
+  authors: [{ name: "منصة وفّـر | Waffer Platform", url: SITE_URL }],
+  creator: "فريق وفّـر - Waffer Jordan Team",
+  publisher: "وفّـر | Waffer Jordan",
+  applicationName: "وفر | Waffer",
   category: "Food & Drink, Sustainability, Shopping",
-  alternates: {
-    canonical: siteUrl,
+  referrer: "origin-when-cross-origin",
+  formatDetection: {
+    email: false,
+    address: false,
+    telephone: false,
+  },
+  appleWebApp: {
+    capable: true,
+    title: "وفّر | Waffer",
+    statusBarStyle: "default",
+  },
+  other: {
+    "mobile-web-app-capable": "yes",
+    "msapplication-TileColor": "#059669",
+    "msapplication-TileImage": "/icons/icon-144.png?v=3",
   },
   robots: {
     index: true,
@@ -61,11 +80,11 @@ export const metadata: Metadata = {
     type: "website",
     locale: "ar_JO",
     alternateLocale: ["en_US"],
-    url: siteUrl,
-    title: "وفر | Waffer - منصة فائض الطعام والتوفير في الأردن 🇯🇴",
+    url: SITE_URL,
+    title: "وفر | Waffer - منصة فائض الطعام والتوفير في الأردن",
     description:
-      "تطبيق وفر (Waffer Jordan) - اشترِ فائض الطعام الطازج من مخابز ومطاعم الأردن بنصف السعر أو احصل على وجبات مجانية. استلام مباشر ودفع عند الاستلام.",
-    siteName: "وفر | Waffer",
+      "تطبيق وفر (Waffer Jordan) - اشترِ فائض الطعام الطازج من مخابز ومطاعم الأردن بنصف السعر أو تصفح ثلاجات الخير في المساجد. استلام مباشر ودفع عند الاستلام.",
+    siteName: SITE_NAME,
     images: [
       {
         url: "/og-image.png",
@@ -77,24 +96,13 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "وفر | Waffer - المنصة الأولى لتوفير الطعام في الأردن 🇯🇴",
+    title: "وفر | Waffer - المنصة الأولى لتوفير الطعام في الأردن",
     description:
       "وفر نفقاتك اليومية واشترِ فائض وجبات المخابز والمطاعم بنصف السعر مع تطبيق وفر (Waffer Jordan). استلام فوري ودفع كاش.",
     images: ["/og-image.png"],
     creator: "@waffer_jo",
   },
-  manifest: "/manifest.json",
-  icons: {
-    icon: [
-      { url: "/favicon.ico", sizes: "any" },
-      { url: "/icon.png", type: "image/png", sizes: "192x192" },
-      { url: "/icon-512.png", type: "image/png", sizes: "512x512" },
-    ],
-    apple: [
-      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
-    ],
-    shortcut: ["/favicon.ico"],
-  },
+  manifest: "/manifest.json?v=3",
 };
 
 export default function RootLayout({
@@ -102,41 +110,46 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // Schema.org Structured Data for Google Rich Snippets & Search Appearance
+  // Core Schema.org Structured Data for Google Knowledge Graph & Rich Results
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": [
       {
         "@type": "WebSite",
-        "@id": `${siteUrl}/#website`,
-        url: siteUrl,
-        name: "Waffer",
-        alternateName: ["وفر", "منصة وفر", "وفر الأردن", "Waffer Jordan", "Waffer App", "وفّر"],
+        "@id": `${SITE_URL}/#website`,
+        url: SITE_URL,
+        name: "وفر | Waffer",
+        alternateName: ["وفر", "منصة وفر", "وفر الأردن", "Waffer", "Waffer Jordan", "Waffer App", "وفّر"],
         description:
-          "المنصة الأردنية الأولى للحد من هدر الطعام وشراء الفائض الطازج بنصف السعر أو الحصول على وجبات مجانية",
+          "المنصة الأردنية الأولى للحد من هدر الطعام وشراء الفائض الطازج بنصف السعر والوصول لثلاجات الخير في المساجد",
         inLanguage: "ar-JO",
         potentialAction: {
           "@type": "SearchAction",
           target: {
             "@type": "EntryPoint",
-            urlTemplate: `${siteUrl}/?q={search_term_string}`,
+            urlTemplate: `${SITE_URL}/?q={search_term_string}`,
           },
           "query-input": "required name=search_term_string",
         },
       },
       {
         "@type": "Organization",
-        "@id": `${siteUrl}/#organization`,
+        "@id": `${SITE_URL}/#organization`,
         name: "Waffer | وفر",
         alternateName: ["منصة وفر", "Waffer Jordan"],
-        url: siteUrl,
-        logo: `${siteUrl}/logo.png`,
+        url: SITE_URL,
+        logo: {
+          "@type": "ImageObject",
+          url: `${SITE_URL}/icons/icon-512.png?v=3`,
+          width: 512,
+          height: 512,
+        },
         description:
-          "منصة تكنولوجية أردنية تربط بين المخابز والمطاعم والزبائن للاستفادة من فائض الطعام اليومي وتوفير نفقات الوجبات.",
+          "منصة تكنولوجية أردنية تربط بين المخابز والمطاعم والزبائن للاستفادة من فائض الطعام اليومي وتوفير نفقات الوجبات، ودليل ثلاجات الخير في المساجد.",
         sameAs: ["https://github.com/waffer962/waffer"],
         areaServed: {
           "@type": "Country",
-          name: "الأردن",
+          name: "Jordan",
         },
         address: {
           "@type": "PostalAddress",
@@ -146,10 +159,12 @@ export default function RootLayout({
       },
       {
         "@type": "WebApplication",
-        "@id": `${siteUrl}/#app`,
+        "@id": `${SITE_URL}/#app`,
         name: "Waffer App | تطبيق وفر",
+        url: SITE_URL,
         applicationCategory: "ShoppingApplication",
         operatingSystem: "All (Web, Android, iOS)",
+        browserRequirements: "Requires JavaScript",
         offers: {
           "@type": "AggregateOffer",
           priceCurrency: "JOD",
@@ -157,36 +172,6 @@ export default function RootLayout({
           highPrice: "15.00",
           offerCount: "100",
         },
-      },
-      {
-        "@type": "FAQPage",
-        "@id": `${siteUrl}/#faq`,
-        mainEntity: [
-          {
-            "@type": "Question",
-            name: "ما هو تطبيق وفر (Waffer Jordan)؟",
-            acceptedAnswer: {
-              "@type": "Answer",
-              text: "وفر (Waffer) هي منصة وتطبيق أردني يهدف للحد من الهدر الغذائي عبر ربط المطاعم والمخابز بالزبائن لشراء الفائض الغذائي اليومي الصالح للاستهلاك بخصومات تصل إلى 70% أو الحصول على وجبات مجانية.",
-            },
-          },
-          {
-            "@type": "Question",
-            name: "كيف يمكنني حجز وجبة عبر منصة وفر؟",
-            acceptedAnswer: {
-              "@type": "Answer",
-              text: "يمكنك تصفح العروض المتاحة في منطقتك، اختيار الكمية، وإتمام الحجز فوراً للحصول على كود حجز رقمي معتمد. الاستلام يتم مباشرة من المتجر والدفع نقداً عند الاستلام.",
-            },
-          },
-          {
-            "@type": "Question",
-            name: "هل يقدم تطبيق وفر وجبات مجانية؟",
-            acceptedAnswer: {
-              "@type": "Answer",
-              text: "نعم، تتيح منصة وفر للمتاجر الشريكة تقديم وجبات مجانية لوجه الله تعالى للعائلات والمحتاجين مع الحفاظ على كرامة المستفيدين وبنفس آلية الحجز المعتمدة.",
-            },
-          },
-        ],
       },
     ],
   };
@@ -204,12 +189,6 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
-        {/* Official Brand Favicon & Icons */}
-        <link rel="icon" href="/favicon.ico" sizes="any" />
-        <link rel="icon" href="/icon.png" type="image/png" sizes="192x192" />
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-        {/* Google Identity Services for direct Client-Side Sign-In */}
-        <script src="https://accounts.google.com/gsi/client" async defer />
       </head>
       <body className="min-h-full flex flex-col bg-slate-50 text-slate-900 selection:bg-emerald-600 selection:text-white">
         {children}

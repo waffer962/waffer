@@ -1,20 +1,27 @@
 import { MetadataRoute } from 'next';
+import { SITE_URL } from '@/lib/seo';
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://wevo.click';
-
   return {
     rules: [
       {
         userAgent: '*',
         allow: [
           '/',
+          '/offers',
+          '/charity',
+          '/stores',
+          '/about',
+          '/faq',
+          '/privacy',
+          '/terms',
           '/sitemap.xml',
-          '/robots.txt',
+          '/manifest.json',
           '/favicon.ico',
+          '/icons/',
           '/og-image.png',
           '/logo.png',
-          '/manifest.json'
+          '/googlef637e3f155ba83d0.html',
         ],
         disallow: [
           '/api/',
@@ -22,28 +29,40 @@ export default function robots(): MetadataRoute.Robots {
           '/admin',
           '/staff',
           '/dashboard',
-          '/*private*',
-          '/*reservation*',
-          '/*complaint*'
         ],
       },
       {
         userAgent: 'Googlebot',
-        allow: '/',
-        disallow: [
-          '/api/',
-          '/auth/',
-          '/admin',
-          '/staff',
-          '/dashboard'
+        allow: [
+          '/',
+          '/offers',
+          '/charity',
+          '/stores',
+          '/about',
+          '/faq',
+          '/privacy',
+          '/terms',
+          '/_next/static/',
+          '/icons/',
+          '/og-image.png',
+          '/logo.png',
+          '/favicon.ico',
         ],
+        disallow: ['/api/', '/auth/'],
       },
       {
         userAgent: 'Googlebot-Image',
-        allow: ['/og-image.png', '/logo.png', '/favicon.ico'],
-      }
+        allow: [
+          '/og-image.png',
+          '/logo.png',
+          '/logo-real.png',
+          '/favicon.ico',
+          '/icons/',
+          '/apple-touch-icon.png',
+        ],
+      },
     ],
-    sitemap: `${baseUrl}/sitemap.xml`,
-    host: baseUrl,
+    sitemap: `${SITE_URL}/sitemap.xml`,
+    host: SITE_URL,
   };
 }

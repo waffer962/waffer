@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useApp } from '@/lib/store/app-context';
 import { Shield, ArrowRight, Loader2 } from 'lucide-react';
 import { WafferLogo } from '@/components/ui/WafferLogo';
@@ -16,6 +17,15 @@ export const LoginScreen: React.FC = () => {
   useEffect(() => {
     let checkInterval: NodeJS.Timeout | null = null;
     let attempts = 0;
+
+    if (typeof document !== 'undefined' && !document.getElementById('google-gsi-sdk')) {
+      const script = document.createElement('script');
+      script.id = 'google-gsi-sdk';
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.async = true;
+      script.defer = true;
+      document.head.appendChild(script);
+    }
 
     const setupGoogleIdentity = () => {
       if (typeof window === 'undefined') return;
@@ -118,7 +128,7 @@ export const LoginScreen: React.FC = () => {
               منصة <span className="text-emerald-600">وفّـر</span>
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 max-w-xs mx-auto leading-relaxed">
-              شراء فائض الوجبات الطازجة بأسعار مخفضة والحد من الهدر الغذائي في الأردن 🇯🇴
+              شراء فائض الوجبات الطازجة بأسعار مخفضة والحد من الهدر الغذائي في الأردن
             </p>
           </div>
         </div>
@@ -183,7 +193,7 @@ export const LoginScreen: React.FC = () => {
           </div>
 
           {/* 2. Secondary Action: Guest Browsing */}
-          <div className="text-center">
+          <div className="text-center space-y-3">
             <button
               type="button"
               onClick={loginAsGuest}
@@ -192,6 +202,20 @@ export const LoginScreen: React.FC = () => {
               <span>تصفح العروض كزائر بدون حساب</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
+
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-1 text-[11px] text-slate-500">
+              <Link href="/offers" className="hover:text-emerald-700 font-semibold transition">
+                دليل العروض
+              </Link>
+              <span>•</span>
+              <Link href="/charity" className="hover:text-emerald-700 font-semibold transition">
+                ثلاجات الخير
+              </Link>
+              <span>•</span>
+              <Link href="/stores" className="hover:text-emerald-700 font-semibold transition">
+                المتاجر الشريكة
+              </Link>
+            </div>
           </div>
         </div>
       </div>

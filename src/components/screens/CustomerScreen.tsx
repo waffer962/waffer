@@ -95,7 +95,20 @@ export const CustomerScreen: React.FC = () => {
   const [editRole, setEditRole] = useState<string>('staff');
   const [editPermissions, setEditPermissions] = useState<string[]>([]);
 
-  // Sync with current user profile
+  // Sync with URL query params (?tab=charity, ?q=...) and current user profile
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('tab') === 'charity') {
+      setActiveTab('charity');
+    }
+    const q = params.get('q');
+    if (q) {
+      setSearchQuery(q);
+      setActiveTab('search');
+    }
+  }, []);
+
   React.useEffect(() => {
     if (currentUser) {
       if (currentUser.full_name) setCustomerName(currentUser.full_name);

@@ -54,7 +54,7 @@ export const WafferLogo: React.FC<WafferLogoProps> = ({
             </span>
           </div>
           <span className={`text-slate-500 font-medium ${currentSize.subtext} mt-0.5`}>
-            منصة توفير فائض الطعام 🇯🇴
+            منصة توفير فائض الطعام في الأردن
           </span>
         </div>
       )}

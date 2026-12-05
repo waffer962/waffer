@@ -9,6 +9,13 @@ export const SplashScreen: React.FC = () => {
   const { setCurrentScreen, currentUser, currentUserRole, isAuthInitialized, googleAuthUser } = useApp();
 
   const proceedToNextScreen = () => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('tab') === 'charity' || params.get('screen') === 'customer' || params.get('q')) {
+        setCurrentScreen('customer');
+        return;
+      }
+    }
     let targetScreen: 'customer' | 'store' | 'staff' | 'admin' | 'role_select' | 'login' = 'login';
 
     if (currentUser && currentUserRole && currentUserRole !== 'guest') {

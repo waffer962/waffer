@@ -1,57 +1,68 @@
 import { MetadataRoute } from 'next';
 import { INITIAL_STORES } from '@/lib/mock-data';
+import { SITE_URL } from '@/lib/seo';
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://wevo.click';
   const now = new Date();
 
-  // Core public URLs
-  const coreUrls: MetadataRoute.Sitemap = [
+  const staticRoutes: MetadataRoute.Sitemap = [
     {
-      url: baseUrl,
+      url: SITE_URL,
       lastModified: now,
       changeFrequency: 'daily',
       priority: 1.0,
     },
     {
-      url: `${baseUrl}/#offers`,
+      url: `${SITE_URL}/offers`,
       lastModified: now,
       changeFrequency: 'daily',
-      priority: 0.9,
+      priority: 0.95,
     },
     {
-      url: `${baseUrl}/#charity`,
+      url: `${SITE_URL}/charity`,
       lastModified: now,
       changeFrequency: 'daily',
-      priority: 0.9,
+      priority: 0.95,
     },
     {
-      url: `${baseUrl}/#stores`,
+      url: `${SITE_URL}/stores`,
       lastModified: now,
       changeFrequency: 'weekly',
+      priority: 0.9,
+    },
+    {
+      url: `${SITE_URL}/about`,
+      lastModified: now,
+      changeFrequency: 'monthly',
       priority: 0.8,
     },
     {
-      url: `${baseUrl}/#faq`,
+      url: `${SITE_URL}/faq`,
       lastModified: now,
       changeFrequency: 'monthly',
-      priority: 0.7,
+      priority: 0.8,
     },
     {
-      url: `${baseUrl}/#about`,
+      url: `${SITE_URL}/privacy`,
       lastModified: now,
-      changeFrequency: 'monthly',
-      priority: 0.7,
+      changeFrequency: 'yearly',
+      priority: 0.5,
+    },
+    {
+      url: `${SITE_URL}/terms`,
+      lastModified: now,
+      changeFrequency: 'yearly',
+      priority: 0.5,
     },
   ];
 
-  // Dynamic public store anchors for indexing each verified bakery / restaurant
-  const storeUrls: MetadataRoute.Sitemap = INITIAL_STORES.map((store) => ({
-    url: `${baseUrl}/#store-${store.id}`,
+  // Dedicated crawlable page for every verified partner bakery & restaurant
+  const storeRoutes: MetadataRoute.Sitemap = INITIAL_STORES.map((store) => ({
+    url: `${SITE_URL}/stores/${store.id}`,
     lastModified: now,
     changeFrequency: 'weekly',
-    priority: 0.8,
+    priority: 0.85,
   }));
 
-  return [...coreUrls, ...storeUrls];
+  return [...staticRoutes, ...storeRoutes];
 }
