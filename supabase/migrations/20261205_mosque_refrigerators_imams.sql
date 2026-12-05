@@ -133,30 +133,6 @@ BEGIN
   END IF;
 END $$;
 
--- 2. Security Helper Functions
-CREATE OR REPLACE FUNCTION public.current_user_role()
-RETURNS TEXT
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = public
-AS $$
-  SELECT role FROM public.profiles WHERE id = auth.uid();
-$$;
-
-CREATE OR REPLACE FUNCTION public.is_admin_user()
-RETURNS BOOLEAN
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = public
-AS $$
-  SELECT EXISTS (
-    SELECT 1 FROM public.profiles
-    WHERE id = auth.uid() AND role = 'admin'
-  );
-$$;
-
 -- 3. Mosques Table
 CREATE TABLE IF NOT EXISTS public.mosques (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
