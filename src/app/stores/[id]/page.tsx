@@ -1,3 +1,4 @@
+import { jod } from '@/lib/listing';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -185,7 +186,7 @@ export default async function StoreDetailPage({ params }: StoreDetailProps) {
 
                   <div className="flex items-center justify-between pt-3 border-t border-slate-100">
                     <span className="font-black text-emerald-700 text-base">
-                      {isFree ? 'مجاناً (0.00 د.أ)' : `${offer.discounted_price.toFixed(2)} د.أ`}
+                      {isFree ? 'مجاناً (0.00 د.أ)' : `${jod(offer.discounted_price)} د.أ`}
                     </span>
                     <Link
                       href="/?screen=customer"

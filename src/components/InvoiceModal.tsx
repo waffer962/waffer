@@ -1,4 +1,5 @@
 'use client';
+import { jod } from '@/lib/listing';
 
 import React from 'react';
 import { Reservation } from '@/types';
@@ -142,7 +143,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ reservation, onClose
                 {isFree ? (
                   <span>0.00 د.أ (مجاناً)</span>
                 ) : (
-                  <span>{reservation.total_price.toFixed(2)} د.أ</span>
+                  <span>{jod(reservation.total_price)} د.أ</span>
                 )}
               </span>
             </div>

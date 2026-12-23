@@ -1,4 +1,5 @@
 'use client';
+import { categories, jod } from '@/lib/listing';
 
 import React, { useState } from 'react';
 import { useApp } from '@/lib/store/app-context';
@@ -131,14 +132,22 @@ export const CustomerScreen: React.FC = () => {
       quantity_available: offer.quantity_available,
       pickup_start: offer.pickup_start,
       pickup_end: offer.pickup_end,
-      category: offer.category
+      category: offer.category === 'وجبات مجانية' ? 'وجبات جاهزة' : offer.category
     });
   };
 
   const handleSaveOfferEdit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingOffer) return;
-    adminEditOffer(editingOffer.id, editOfferForm);
+    const free = editOfferForm.discounted_price === 0;
+    adminEditOffer(editingOffer.id, {
+      ...editOfferForm,
+      category: free ? 'وجبات مجانية' : editOfferForm.category,
+      ...(free !== (editingOffer.discounted_price === 0) && {
+        is_free: free,
+        charity_badge: free ? 'وجبة مجانية' : undefined
+      })
+    });
     setEditingOffer(null);
   };
 
@@ -168,6 +177,14 @@ export const CustomerScreen: React.FC = () => {
       adminDeleteUser(userId, email);
     }
   };
+
+  // Keep categories from older offers selectable without changing stored values.
+  const visibleCategories = offers.filter(o => o.is_active || isAdmin).map(o => o.category).filter(Boolean);
+  const filters = Array.from(new Set([...FOOD_CATEGORIES, ...visibleCategories]));
+  const editCategories = Object.keys(categories);
+  if (editOfferForm.category && !editCategories.includes(editOfferForm.category)) {
+    editCategories.push(editOfferForm.category);
+  }
 
   // Filtered offers
   const filteredOffers = offers.filter((o) => {
@@ -547,7 +564,7 @@ export const CustomerScreen: React.FC = () => {
                 <span className="text-xs text-slate-600 font-medium">اختر النوع</span>
               </div>
               <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar text-xs">
-                {FOOD_CATEGORIES.map((cat) => (
+                {filters.map((cat) => (
                   <button
                     key={cat}
                     onClick={() => setSelectedCategory(cat)}
@@ -729,7 +746,7 @@ export const CustomerScreen: React.FC = () => {
                                       مجاناً (0.00 د.أ)
                                     </span>
                                     <span className="text-xs line-through text-slate-400 font-medium">
-                                      {offer.original_price.toFixed(2)} د.أ
+                                      {jod(offer.original_price)} د.أ
                                     </span>
                                   </div>
                                   <span className="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md font-bold block mt-0.5">
@@ -740,10 +757,10 @@ export const CustomerScreen: React.FC = () => {
                                 <div>
                                   <div className="flex items-baseline gap-2">
                                     <span className="text-lg font-black text-emerald-800">
-                                      {offer.discounted_price.toFixed(2)} د.أ
+                                      {jod(offer.discounted_price)} د.أ
                                     </span>
                                     <span className="text-xs line-through text-slate-500 font-medium">
-                                      {offer.original_price.toFixed(2)} د.أ
+                                      {jod(offer.original_price)} د.أ
                                     </span>
                                   </div>
                                   <span className="text-[11px] text-slate-500 font-medium">الدفع نقداً عند الاستلام</span>
@@ -860,8 +877,8 @@ export const CustomerScreen: React.FC = () => {
                     <p className="text-[11px] text-slate-600 truncate mt-0.5">{offer.store_name}</p>
                     <p className="text-[10px] text-emerald-700 font-bold truncate">{offer.store_location}</p>
                     <div className="flex items-center gap-2 mt-2">
-                      <span className="font-black text-emerald-700 text-sm">{offer.discounted_price.toFixed(2)} د.أ</span>
-                      <span className="line-through text-slate-600 text-xs">{offer.original_price.toFixed(2)} د.أ</span>
+                      <span className="font-black text-emerald-700 text-sm">{jod(offer.discounted_price)} د.أ</span>
+                      <span className="line-through text-slate-600 text-xs">{jod(offer.original_price)} د.أ</span>
                     </div>
                   </div>
                   <ChevronLeft className="w-5 h-5 text-slate-600 shrink-0" />
@@ -948,14 +965,14 @@ export const CustomerScreen: React.FC = () => {
                       <div className="p-3 bg-slate-50 rounded-2xl space-y-1.5 border border-slate-200">
                         <div className="flex justify-between font-bold text-slate-900">
                           <span>{res.offer_title}</span>
-                          <span className="font-mono">{res.quantity} × {res.unit_price.toFixed(2)} د.أ</span>
+                          <span className="font-mono">{res.quantity} × {jod(res.unit_price)} د.أ</span>
                         </div>
                         <div className="flex justify-between text-slate-600 text-xs">
                           <span>طريقة الدفع:</span>
                           <span className="font-bold text-emerald-800 font-mono">
                             {res.total_price === 0
                               ? 'وجبة مجانية'
-                              : `${res.total_price.toFixed(2)} د.أ (نقداً عند الاستلام)`}
+                              : `${jod(res.total_price)} د.أ (نقداً عند الاستلام)`}
                           </span>
                         </div>
                         <div className="flex items-center gap-1.5 text-[11px] text-slate-600 pt-1 border-t border-slate-200">
@@ -1113,7 +1130,7 @@ export const CustomerScreen: React.FC = () => {
                     <span className="font-black text-emerald-800 text-base font-mono">
                       {bookingSuccess.total_price === 0
                         ? '0.00 د.أ (وجبة مجانية)'
-                        : `${bookingSuccess.total_price.toFixed(2)} د.أ (نقداً عند الاستلام)`}
+                        : `${jod(bookingSuccess.total_price)} د.أ (نقداً عند الاستلام)`}
                     </span>
                   </p>
                 </div>
@@ -1227,8 +1244,8 @@ export const CustomerScreen: React.FC = () => {
                         </div>
                       ) : (
                         <div className="flex items-baseline gap-2">
-                          <span className="text-2xl font-black text-emerald-800 font-mono">{selectedOffer.discounted_price.toFixed(2)} د.أ</span>
-                          <span className="line-through text-slate-500 text-xs font-medium font-mono">{selectedOffer.original_price.toFixed(2)} د.أ</span>
+                          <span className="text-2xl font-black text-emerald-800 font-mono">{jod(selectedOffer.discounted_price)} د.أ</span>
+                          <span className="line-through text-slate-500 text-xs font-medium font-mono">{jod(selectedOffer.original_price)} د.أ</span>
                         </div>
                       )}
                     </div>
@@ -1239,7 +1256,7 @@ export const CustomerScreen: React.FC = () => {
                         </span>
                       ) : (
                         <span className="text-xs font-bold text-emerald-800 block">
-                          توفير {(selectedOffer.original_price - selectedOffer.discounted_price).toFixed(2)} د.أ
+                          توفير {jod(selectedOffer.original_price - selectedOffer.discounted_price)} د.أ
                         </span>
                       )}
                       <span className="text-[11px] text-slate-500 font-medium">متوفر: {selectedOffer.quantity_available} وجبات</span>
@@ -1280,7 +1297,7 @@ export const CustomerScreen: React.FC = () => {
                             {selectedOffer.is_free || selectedOffer.discounted_price === 0 ? (
                               <span>0.00 د.أ (وجبة مجانية)</span>
                             ) : (
-                              <span>{(reservationQty * selectedOffer.discounted_price).toFixed(2)} د.أ</span>
+                              <span>{jod(reservationQty * selectedOffer.discounted_price)} د.أ</span>
                             )}
                           </span>
                         </div>
@@ -1419,15 +1436,12 @@ export const CustomerScreen: React.FC = () => {
                 </div>
                 <input
                   type="checkbox"
-                  checked={editOfferForm.discounted_price === 0 || editOfferForm.is_free}
+                  checked={editOfferForm.discounted_price === 0}
                   onChange={(e) => {
                     const checked = e.target.checked;
                     setEditOfferForm((prev) => ({
                       ...prev,
-                      discounted_price: checked ? 0 : 2.0,
-                      is_free: checked,
-                      category: checked ? 'وجبات مجانية' : (prev.category || 'وجبات ومطاعم'),
-                      charity_badge: checked ? 'وجبة مجانية' : undefined
+                      discounted_price: checked ? 0 : 2.0
                     }));
                   }}
                   className="w-4 h-4 text-emerald-600 rounded-md cursor-pointer"
@@ -1439,7 +1453,7 @@ export const CustomerScreen: React.FC = () => {
                   <label className="block text-slate-700 font-bold mb-1">السعر الأصلي (د.أ):</label>
                   <input
                     type="number"
-                    step="0.1"
+                    step="0.001"
                     min="0"
                     value={editOfferForm.original_price ?? 0}
                     onChange={(e) => setEditOfferForm((prev) => ({ ...prev, original_price: Number(e.target.value) }))}
@@ -1452,7 +1466,7 @@ export const CustomerScreen: React.FC = () => {
                   <label className="block text-slate-700 font-bold mb-1">السعر المخفض (د.أ):</label>
                   <input
                     type="number"
-                    step="0.1"
+                    step="0.001"
                     min="0"
                     value={editOfferForm.discounted_price ?? 0}
                     onChange={(e) => setEditOfferForm((prev) => ({ ...prev, discounted_price: Number(e.target.value) }))}
@@ -1478,11 +1492,12 @@ export const CustomerScreen: React.FC = () => {
                 <div>
                   <label className="block text-slate-700 font-bold mb-1">التصنيف:</label>
                   <select
-                    value={editOfferForm.category || 'وجبات جاهزة'}
+                    disabled={editOfferForm.discounted_price === 0}
+                    value={editOfferForm.discounted_price === 0 ? 'وجبات مجانية' : editOfferForm.category || 'وجبات جاهزة'}
                     onChange={(e) => setEditOfferForm((prev) => ({ ...prev, category: e.target.value }))}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:outline-none focus:border-amber-500 focus:bg-white font-medium"
                   >
-                    {FOOD_CATEGORIES.map((cat) => (
+                    {editOfferForm.discounted_price === 0 ? <option value="وجبات مجانية">وجبات مجانية</option> : editCategories.map((cat) => (
                       <option key={cat} value={cat}>{cat}</option>
                     ))}
                   </select>

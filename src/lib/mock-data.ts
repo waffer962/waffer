@@ -1,3 +1,4 @@
+import { categories } from '@/lib/listing';
 import { Store, Offer, Reservation, AppNotification, Complaint } from '@/types';
 
 export const JORDAN_GOVERNORATES = [
@@ -15,15 +16,7 @@ export const JORDAN_GOVERNORATES = [
   'معان'
 ];
 
-export const FOOD_CATEGORIES = [
-  'الكل',
-  'وجبات مجانية',
-  'مخابز ومعجنات',
-  'وجبات ومطاعم',
-  'وجبات سريعة',
-  'حلويات',
-  'سوبرماركت'
-];
+export const FOOD_CATEGORIES = ['الكل', 'وجبات مجانية', ...Object.keys(categories)];
 
 export const INITIAL_STORES: Store[] = [
   {

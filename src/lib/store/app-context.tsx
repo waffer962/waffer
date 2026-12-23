@@ -1,4 +1,5 @@
 'use client';
+import { orderTotal } from '@/lib/listing';
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import {
@@ -545,7 +546,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       customer_phone: customerPhone,
       quantity,
       unit_price: targetOffer.discounted_price,
-      total_price: Number((quantity * targetOffer.discounted_price).toFixed(2)),
+      total_price: orderTotal(targetOffer.discounted_price, quantity),
       expected_arrival: expectedArrival,
       status: 'pending',
       is_large_order: isLarge,
@@ -605,7 +606,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           customer_phone: customerPhone,
           quantity,
           unit_price: targetOffer.discounted_price,
-          total_price: Number((quantity * targetOffer.discounted_price).toFixed(2)),
+          total_price: orderTotal(targetOffer.discounted_price, quantity),
           expected_arrival: expectedArrival,
           notes,
           is_large_order: isLarge

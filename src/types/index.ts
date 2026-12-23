@@ -43,7 +43,7 @@ export interface Store {
   lng?: number;
   phone: string;
   phone_secondary?: string;
-  store_type: 'مخبز' | 'مطعم' | 'وجبات سريعة' | 'سوبرماركت' | 'حلويات' | 'أخرى';
+  store_type: keyof typeof import('@/lib/listing').merchants | 'ملحمة' | 'أخرى';
   description: string;
   working_days: string;
   working_hours: string;
@@ -54,6 +54,7 @@ export interface Store {
 }
 
 export interface Offer {
+  pricing?: import('@/lib/listing').Pricing;
   id: string;
   store_id: string;
   store_name?: string;

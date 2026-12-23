@@ -1,4 +1,5 @@
 'use client';
+import { jod } from '@/lib/listing';
 
 import React, { useState } from 'react';
 import { useApp } from '@/lib/store/app-context';
@@ -299,7 +300,7 @@ export const AdminScreen: React.FC = () => {
                     <img src={offer.image_url} alt={offer.title} className="w-14 h-14 rounded-xl object-cover shrink-0 border border-slate-200" />
                     <div className="min-w-0">
                       <h3 className="font-bold text-sm text-slate-900 truncate">{offer.title}</h3>
-                      <p className="text-xs text-slate-600 truncate">{offer.store_name} • {offer.discounted_price.toFixed(2)} د.أ</p>
+                      <p className="text-xs text-slate-600 truncate">{offer.store_name} • {jod(offer.discounted_price)} د.أ</p>
                       <span className="text-[11px] text-emerald-700 font-bold">متبقي: {offer.quantity_available} وجبات</span>
                     </div>
                   </div>

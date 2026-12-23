@@ -1,3 +1,4 @@
+import { jod } from '@/lib/listing';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -34,7 +35,7 @@ export default function OffersPage() {
         name: offer.title,
         description: offer.description,
         priceCurrency: 'JOD',
-        price: offer.discounted_price.toFixed(2),
+        price: jod(offer.discounted_price),
         availability:
           offer.quantity_available > 0
             ? 'https://schema.org/InStock'
@@ -147,10 +148,10 @@ export default function OffersPage() {
                     ) : (
                       <div className="flex items-baseline gap-2">
                         <span className="text-lg font-black text-emerald-700">
-                          {offer.discounted_price.toFixed(2)} د.أ
+                          {jod(offer.discounted_price)} د.أ
                         </span>
                         <span className="text-xs text-slate-400 line-through">
-                          {offer.original_price.toFixed(2)} د.أ
+                          {jod(offer.original_price)} د.أ
                         </span>
                       </div>
                     )}

@@ -1,3 +1,4 @@
+import { orderTotal } from '@/lib/listing';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { Reservation, AppNotification, Offer, Store, UserLog } from '@/types';
@@ -315,7 +316,7 @@ export async function POST(request: Request) {
       const unitPrice = targetOffer
         ? targetOffer.discounted_price
         : Math.max(0, Number(payload.unit_price) || 0);
-      const totalPrice = Number((requestedQty * unitPrice).toFixed(2));
+      const totalPrice = orderTotal(unitPrice, requestedQty);
       const isLargeOrder = targetOffer
         ? targetOffer.quantity_available > 0 && requestedQty / targetOffer.quantity_available > 0.5
         : Boolean(payload.is_large_order);

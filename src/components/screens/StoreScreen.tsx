@@ -1,4 +1,7 @@
 'use client';
+import { categories, jod, merchants, type ListingTools, type Quote, type Terms } from '@/lib/listing';
+import { explain } from '@/lib/pricing-ar';
+import { ListingControls, Reduction } from '@/components/ListingControls';
 
 import React, { useState } from 'react';
 import { useApp } from '@/lib/store/app-context';
@@ -31,7 +34,7 @@ import {
   ArrowRight
 } from 'lucide-react';
 
-export const StoreScreen: React.FC = () => {
+export const StoreScreen: React.FC<{ listingTools?: ListingTools }> = ({ listingTools }) => {
   const {
     stores,
     currentStore,
@@ -82,9 +85,46 @@ export const StoreScreen: React.FC = () => {
   const [quantity, setQuantity] = useState<number | ''>(10);
   const [pickupStart, setPickupStart] = useState('19:00');
   const [pickupEnd, setPickupEnd] = useState('22:30');
-  const [offerCategory, setOfferCategory] = useState('مخابز ومعجنات');
+  const [offerCategory, setOfferCategory] = useState('مخبوزات');
   const [isCharityFree, setIsCharityFree] = useState(false);
   const [offerSuccessMsg, setOfferSuccessMsg] = useState('');
+
+  const [produced, setProduced] = useState('');
+  const [pickupDate, setPickupDate] = useState('');
+  const [minutes, setMinutes] = useState('');
+  const [enabled, setEnabled] = useState(false);
+  const [floor, setFloor] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [suggestion, setSuggestion] = useState<{ quote: Quote; key: string; choice: Terms['choice'] }>();
+  const draftKey = JSON.stringify([currentStore?.id, offerTitle, offerDescription, originalPrice, quantity,
+    offerCategory, produced, pickupDate, pickupEnd, minutes, isCharityFree]);
+  const suggestionNow = suggestion?.key === draftKey ? suggestion : undefined;
+  const suggested = suggestionNow?.quote.recommended_unit_price;
+  const terms: Terms = {
+    produced: produced + ':00+03:00', pickup: pickupDate + 'T' + pickupEnd + ':00+03:00',
+    minutes: Number(minutes), enabled, floor: enabled ? Number(floor) : undefined,
+    quote: suggestionNow?.quote.id, choice: suggestionNow?.choice
+  };
+  const useTerms = !!(produced && pickupDate && minutes);
+  async function recommend() {
+    if (!currentStore || !listingTools || busy) return;
+    if (!useTerms || !offerTitle.trim() || !offerDescription.trim() || !originalPrice || !quantity) {
+      setError('أكمل بيانات المنتج والإنتاج والمدة وموعد الاستلام أولًا.');
+      return;
+    }
+    setError(''); setBusy(true); setSuggestion(undefined);
+    try {
+      const quote = await listingTools.recommend({
+        store_id: currentStore.id, title: offerTitle, description: offerDescription, quantity,
+        original_price: originalPrice,
+        category: offerCategory, pickup_end: pickupEnd,
+        terms: { produced: terms.produced, pickup: terms.pickup, minutes: terms.minutes }
+      });
+      setSuggestion({ quote, key: draftKey, choice: 'manual' });
+    } catch { setError('تعذّر اقتراح سعر. تحقّق من المواعيد وبيانات المتجر، أو أدخل السعر يدويًا.'); }
+    finally { setBusy(false); }
+  }
 
   // Handle Register Store
   const handleRegisterStore = (e: React.FormEvent) => {
@@ -110,14 +150,20 @@ export const StoreScreen: React.FC = () => {
   };
 
   // Handle Add Offer
-  const handleAddOffer = (e: React.FormEvent) => {
+  const handleAddOffer = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentStore) return;
 
     const finalPrice = isCharityFree ? 0 : Number(discountedPrice);
     const isFree = isCharityFree || finalPrice === 0;
 
-    addOffer({
+    if (busy) return;
+    if (!isFree && listingTools && (enabled || produced || pickupDate || minutes) && !useTerms) {
+      setError('أكمل بيانات الإنتاج والمدة والاستلام أو امسحها للنشر اليدوي.');
+      return;
+    }
+
+    const offer: Omit<Offer, 'id' | 'created_at'> = {
       store_id: currentStore.id,
       store_name: currentStore.name,
       store_logo: currentStore.logo_url,
@@ -136,8 +182,24 @@ export const StoreScreen: React.FC = () => {
       is_free: isFree,
       charity_badge: isFree ? 'وجبة مجانية' : undefined,
       is_active: true
-    });
+    };
 
+    if (!isFree && listingTools && useTerms) {
+      setBusy(true);
+      try {
+        await listingTools.publish(offer, terms);
+      } catch {
+        setError('تعذّر النشر. تحقّق من المواعيد والسعر وملكية المتجر.');
+        return;
+      } finally {
+        setBusy(false);
+      }
+    } else {
+      addOffer(offer);
+    }
+
+    setProduced(''); setPickupDate(''); setMinutes(''); setEnabled(false);
+    setSuggestion(undefined); setFloor(''); setError('');
     setOfferSuccessMsg('تمت إضافة العرض بنجاح وهو الآن معروض للزبائن!');
     setOfferTitle('');
     setOfferDescription('');
@@ -325,12 +387,7 @@ export const StoreScreen: React.FC = () => {
                       onChange={(e) => setStoreType(e.target.value as Store['store_type'])}
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3 text-xs text-slate-900 focus:outline-none focus:border-emerald-600 focus:bg-white transition"
                     >
-                      <option value="مخبز">مخبز ومعجنات</option>
-                      <option value="مطعم">مطعم ووجبات سريعة</option>
-                      <option value="حلويات">حلويات ومخبوزات</option>
-                      <option value="سوبرماركت">سوبرماركت وبقالة</option>
-                      <option value="ملحمة">ملحمة ولحوم</option>
-                      <option value="خضار وفواكه">خضار وفواكه</option>
+                      {Object.keys(merchants).map(type => <option key={type} value={type}>{type}</option>)}
                     </select>
                   </div>
 
@@ -581,7 +638,7 @@ export const StoreScreen: React.FC = () => {
               <div className="bg-white border border-slate-200 p-5 rounded-3xl shadow-xs">
                 <span className="text-slate-600 block mb-1 font-medium">المبيعات المستلمة نقدًا</span>
                 <div className="flex items-baseline justify-between mt-2">
-                  <span className="text-3xl font-black text-emerald-700">{totalRevenue.toFixed(2)}</span>
+                  <span className="text-3xl font-black text-emerald-700">{jod(totalRevenue)}</span>
                   <span className="text-xs text-emerald-700 font-bold">دينار أردني</span>
                 </div>
               </div>
@@ -641,7 +698,7 @@ export const StoreScreen: React.FC = () => {
                         </div>
                         <div className="flex justify-between text-emerald-700 font-bold text-xs">
                           <span>المجموع نقدًا:</span>
-                          <span>{r.total_price.toFixed(2)} د.أ</span>
+                          <span>{jod(r.total_price)} د.أ</span>
                         </div>
                         <div className="text-[11px] text-slate-600 pt-1">
                           وقت الحضور: <span className="text-slate-900 font-medium">{r.expected_arrival}</span>
@@ -706,15 +763,13 @@ export const StoreScreen: React.FC = () => {
                 <div>
                   <label className="block text-slate-700 font-bold mb-1.5">تصنيف الطعام:</label>
                   <select
-                    value={offerCategory}
+                    disabled={isCharityFree}
+                    value={isCharityFree ? 'وجبات مجانية' : offerCategory}
                     onChange={(e) => setOfferCategory(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-900 focus:outline-none font-medium"
                   >
-                    <option value="مخابز ومعجنات">مخابز ومعجنات</option>
-                    <option value="وجبات ومطاعم">وجبات ومطاعم شرقية</option>
-                    <option value="وجبات سريعة">وجبات سريعة (برجر، شاورما)</option>
-                    <option value="حلويات">حلويات شرقية وغربية</option>
-                    <option value="سوبرماركت">سوبرماركت ومواد غذائية</option>
+                    {isCharityFree ? <option value="وجبات مجانية">وجبات مجانية</option> :
+                      Object.keys(categories).map(cat => <option key={cat} value={cat}>{cat}</option>)}
                   </select>
                 </div>
 
@@ -752,12 +807,11 @@ export const StoreScreen: React.FC = () => {
                   onChange={(e) => {
                     const checked = e.target.checked;
                     setIsCharityFree(checked);
+                    setSuggestion(undefined); setError('');
                     if (checked) {
                       setDiscountedPrice(0);
-                      setOfferCategory('وجبات مجانية');
                     } else {
                       setDiscountedPrice(2.25);
-                      setOfferCategory('مخابز ومعجنات');
                     }
                   }}
                   className="mt-1 w-5 h-5 text-emerald-600 rounded-lg border-emerald-400 focus:ring-emerald-500 cursor-pointer"
@@ -778,7 +832,8 @@ export const StoreScreen: React.FC = () => {
                   <label className="block text-slate-700 font-bold mb-1.5">السعر الأصلي المعتاد (دينار أردني):</label>
                   <input
                     type="number"
-                    step="0.25"
+                    step="0.001"
+                    min="0"
                     value={originalPrice}
                     onChange={(e) => setOriginalPrice(Number(e.target.value))}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-900 focus:outline-none"
@@ -792,11 +847,14 @@ export const StoreScreen: React.FC = () => {
                   </label>
                   <input
                     type="number"
-                    step="0.25"
+                    step="0.001"
                     min="0"
                     disabled={isCharityFree}
                     value={isCharityFree ? 0 : discountedPrice}
-                    onChange={(e) => setDiscountedPrice(Number(e.target.value))}
+                    onChange={(e) => {
+                      setDiscountedPrice(e.target.value === '' ? '' : Number(e.target.value));
+                      if (suggestionNow?.choice === 'accepted') setSuggestion({ ...suggestionNow, choice: 'manual' });
+                    }}
                     className={`w-full border rounded-xl p-3 font-bold focus:outline-none ${
                       isCharityFree 
                         ? 'bg-emerald-100 text-emerald-800 border-emerald-400 font-black cursor-not-allowed' 
@@ -831,9 +889,58 @@ export const StoreScreen: React.FC = () => {
                 </div>
               </div>
 
+              {!isCharityFree && <fieldset disabled={!listingTools} className="space-y-3 min-w-0">
+                <p className="text-slate-700 font-bold">بيانات التسعير الذكي والتبرع (اختيارية)</p>
+                {!listingTools && <p className="text-slate-500">التسعير الذكي والتخفيض التلقائي واقتراحات التبرع غير متاحة حاليًا. يمكنك تحديد السعر ونشر العرض يدويًا.</p>}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <label className="block text-slate-700 font-bold">تاريخ ووقت الإنتاج
+                    <input type="datetime-local" value={produced} onChange={e => setProduced(e.target.value)}
+                      className="mt-1.5 w-full min-w-0 bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-900 focus:outline-none focus:border-emerald-600" />
+                  </label>
+                  <label className="block text-slate-700 font-bold">مدة الاستهلاك الآمن من الإنتاج (دقائق)
+                    <input type="number" min="1" step="1" value={minutes} onChange={e => setMinutes(e.target.value)}
+                      className="mt-1.5 w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-900 focus:outline-none focus:border-emerald-600" />
+                  </label>
+                  <label className="block text-slate-700 font-bold">تاريخ نهاية الاستلام
+                    <input type="date" value={pickupDate} onChange={e => setPickupDate(e.target.value)}
+                      className="mt-1.5 w-full min-w-0 bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-900 focus:outline-none focus:border-emerald-600" />
+                  </label>
+                </div>
+                <p className="text-slate-500">بتوقيت الأردن. يجب أن ينتهي الاستلام قبل انتهاء المدة التي تحدّدها.</p>
+                <button type="button" onClick={recommend} disabled={busy || !listingTools}
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-xs">اقتراح سعر ذكي</button>
+                {suggestionNow && <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-200 space-y-2 text-emerald-900">
+                  <p role="status" className="font-bold">{suggested ? 'السعر المقترح للوحدة ' + (suggested / 1000).toFixed(3) + ' د.أ' : 'يرجى التسعير يدويًا'}</p>
+                  {suggested != null && suggested > 0 && <p>الوحدات المتوقع تأكيدها {suggestionNow.quote.expected_confirmed_units?.toFixed(2)} · {suggestionNow.quote.reliability === 'synthetic_only' ? 'جرى تقييم النموذج ببيانات محاكاة' : 'موثوقية محدودة'}</p>}
+                  <details><summary className="cursor-pointer font-bold">أسباب الاقتراح وحدوده</summary>
+                    {[...suggestionNow.quote.reasons, ...suggestionNow.quote.limitations].map(line => <p key={line}>{explain(line)}</p>)}
+                  </details>
+                  {suggested != null && suggested > 0 && suggestionNow.choice === 'manual' && <>
+                    <button type="button" className="bg-emerald-600 text-white px-3 py-1.5 rounded-xl font-bold cursor-pointer"
+                      onClick={() => { setDiscountedPrice(suggested / 1000); setSuggestion({ ...suggestionNow, choice: 'accepted' }); }}>اعتماد السعر</button>
+                    <button type="button" className="text-slate-700 px-3 py-1.5 font-bold cursor-pointer"
+                      onClick={() => setSuggestion({ ...suggestionNow, choice: 'rejected' })}>رفض والتسعير يدويًا</button>
+                  </>}
+                  {suggestionNow.choice === 'accepted' && <p>اعتُمد السعر المقترح. يمكنك تعديله يدويًا قبل النشر.</p>}
+                  {suggestionNow.choice === 'rejected' && <p>سيُستخدم سعر البيع الذي أدخلته.</p>}
+                </div>}
+                <Reduction enabled={enabled} floor={floor} price={Number(discountedPrice)}
+                  change={(on, value) => { setEnabled(on); setFloor(value); }} />
+              </fieldset>}
+              {error && <div className="space-y-2">
+                <p role="alert" className="text-xs font-bold text-red-600">{error}</p>
+                {!isCharityFree && (produced || pickupDate || minutes || enabled) &&
+                  <button type="button" className="text-xs font-bold text-emerald-700 cursor-pointer"
+                    onClick={() => {
+                      setProduced(''); setPickupDate(''); setMinutes(''); setEnabled(false);
+                      setSuggestion(undefined); setFloor(''); setError('');
+                    }}>مسح بيانات التسعير الذكي والمتابعة يدويًا</button>}
+              </div>}
+
               <div className="pt-3">
                 <button
                   type="submit"
+                  disabled={busy}
                   className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-black text-sm shadow-xs transition active:scale-[0.98] cursor-pointer"
                 >
                   نشر العرض في المنصة فوراً
@@ -925,7 +1032,7 @@ export const StoreScreen: React.FC = () => {
                         </div>
                         <div className="flex justify-between text-slate-600 text-xs">
                           <span>المبلغ الإجمالي (نقدًا):</span>
-                          <span className="font-black text-emerald-700 text-sm">{res.total_price.toFixed(2)} د.أ</span>
+                          <span className="font-black text-emerald-700 text-sm">{jod(res.total_price)} د.أ</span>
                         </div>
                         <div className="text-[11px] text-slate-600 pt-1 border-t border-slate-200">
                           موعد الحضور: <span className="text-slate-900 font-medium">{res.expected_arrival}</span>
@@ -1017,10 +1124,13 @@ export const StoreScreen: React.FC = () => {
                           وجبة مجانية (0.00 د.أ)
                         </p>
                       ) : (
-                        <p className="font-bold text-emerald-800 text-sm mt-1 font-mono">{offer.discounted_price.toFixed(2)} د.أ</p>
+                        <p className="font-bold text-emerald-800 text-sm mt-1 font-mono">{jod(offer.discounted_price)} د.أ</p>
                       )}
                     </div>
                   </div>
+
+                  {listingTools && offer.pricing && <ListingControls key={offer.pricing.version}
+                    update={listingTools.update} id={offer.id} price={offer.discounted_price} pricing={offer.pricing} />}
 
                   <div className="flex items-center justify-between pt-3 border-t border-slate-100 text-xs">
                     <button
@@ -1072,7 +1182,7 @@ export const StoreScreen: React.FC = () => {
 
               <div className="bg-white border border-slate-200 p-6 rounded-3xl shadow-xs">
                 <span className="text-slate-600 block mb-1 font-medium">إجمالي المبيعات المستلمة</span>
-                <span className="text-3xl font-black text-emerald-700">{totalRevenue.toFixed(2)} د.أ</span>
+                <span className="text-3xl font-black text-emerald-700">{jod(totalRevenue)} د.أ</span>
                 <span className="text-xs text-slate-500 block mt-2">نقدًا عند الاستلام بالمتجر</span>
               </div>
 

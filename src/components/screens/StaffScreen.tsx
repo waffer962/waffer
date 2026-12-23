@@ -1,4 +1,5 @@
 'use client';
+import { jod } from '@/lib/listing';
 
 import React, { useState } from 'react';
 import { useApp } from '@/lib/store/app-context';
@@ -203,7 +204,7 @@ export const StaffScreen: React.FC = () => {
                     <div className="flex justify-between text-slate-700 text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-200">
                       <span>{res.offer_title}</span>
                       <span className="font-bold text-emerald-800 font-mono">
-                        {res.total_price === 0 ? 'وجبة مجانية' : `${res.total_price.toFixed(2)} د.أ`}
+                        {res.total_price === 0 ? 'وجبة مجانية' : `${jod(res.total_price)} د.أ`}
                       </span>
                     </div>
                   </div>
